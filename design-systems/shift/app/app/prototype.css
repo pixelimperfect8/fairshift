@@ -2,9 +2,13 @@
    .v2a block at the end of site/src/app/globals.css. They are scoped to the
    prototype's own wrapper, so the design system page at / keeps its tokens. */
 .fs-app {
-  --band: #f8f3f0; /* the warm band */
-  --paper: #f5f5f2;
-  --paper-2: #e8e8e4;
+  /* A white page with one warm family of greys: the header band keeps its
+     warm tone, and every grey below is the same warm hue, a step deeper. */
+  --band: #f8f3f0; /* the header and bands */
+  --paper: #ffffff; /* the page */
+  --paper-2: #ebe4de; /* inset panels, message bubbles, tracks */
+  --paper-soft: #f1ebe6; /* the conversation panel */
+  --paper-softer: #f6f1ec; /* the selected row on white */
   --ink: #0a0a0a;
 
   --background: var(--paper);
@@ -15,7 +19,9 @@
   --accent: var(--paper-2);
   --primary: #2340ff;
   --primary-active: #1730d1;
-  --border: rgb(10 10 10 / 0.14);
+  --border: rgb(10 10 10 / 0.09);
+  /* raised surfaces: a shadow tinted from the warm paper, never grey */
+  --shadow-soft: 0 1px 2px rgb(120 86 56 / 0.06), 0 12px 32px -12px rgb(120 86 56 / 0.18);
 
   min-height: 100dvh;
   background: var(--background);
@@ -24,6 +30,10 @@
 
 .fs-band {
   background: var(--band);
+}
+/* With the page in the band's tone, a hairline marks where a band ends. */
+.fs-app > div > .fs-band {
+  border-bottom: 1px solid var(--border);
 }
 
 /* The page column: narrower than the marketing site, same gutters. */
@@ -42,4 +52,196 @@
 /* Toasts rise above the bar instead of covering its buttons. */
 body:has([data-step-actions]) [data-slot="toast-viewport"] {
   bottom: 5.5rem;
+}
+/* The brand blue band (the dashboard's top section). Text and controls
+   inside it re-colour from these tokens: white on blue, quieter text at 72%,
+   outline buttons as white hairlines. */
+.fs-band-blue {
+  --foreground: #ffffff;
+  --muted-foreground: rgb(255 255 255 / 0.72);
+  --border: rgb(255 255 255 / 0.32);
+  --input: rgb(255 255 255 / 0.32);
+  --muted: rgb(255 255 255 / 0.14);
+  --ring: #ffffff;
+  background: var(--primary);
+  color: var(--foreground);
+}
+.fs-band-blue .dim {
+  opacity: 0.62;
+}
+
+/* Dialogs, menus and toasts are drawn outside .fs-app (in a portal on body),
+   so give them the same surfaces while the prototype is on screen: white
+   like the page, with the warm greys for fills. */
+body:has(.fs-app) {
+  --background: #ffffff;
+  --popover: #ffffff;
+  background: #ffffff;
+  --muted: #ebe4de;
+  --accent: #ebe4de;
+  --card: #ebe4de;
+}
+
+/* A living mesh gradient behind the blue band. Six colour points
+   (periwinkle, violet, pink, cyan, coral, teal) each spread a large soft field
+   over the brand blue; the fields overlap so the whole band is colour, with no
+   gaps. The points' positions are animated (registered custom properties), so
+   the surface morphs and blends rather than shapes moving about. A soft shade
+   on the left keeps the white text readable; reduced motion holds it still. */
+@property --mesh1x {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 8%;
+}
+@property --mesh1y {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 12%;
+}
+@property --mesh2x {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 48%;
+}
+@property --mesh2y {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 4%;
+}
+@property --mesh3x {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 92%;
+}
+@property --mesh3y {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 10%;
+}
+@property --mesh4x {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 18%;
+}
+@property --mesh4y {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 92%;
+}
+@property --mesh5x {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 60%;
+}
+@property --mesh5y {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 96%;
+}
+@property --mesh6x {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 96%;
+}
+@property --mesh6y {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 70%;
+}
+
+.fs-band-blue {
+  /* sticky (with no top set it behaves like relative); version B sets the top
+     so the band pins under the header with a strip of gradient showing */
+  position: sticky;
+  isolation: isolate;
+  overflow: hidden;
+}
+.fs-band-blue::before {
+  content: "";
+  position: absolute;
+  inset: -12%;
+  z-index: -2;
+  pointer-events: none;
+  background-color: var(--primary);
+  background-image:
+    radial-gradient(at var(--mesh1x) var(--mesh1y), #7c8bff 0, transparent 55%),
+    radial-gradient(at var(--mesh2x) var(--mesh2y), #8b5cf6 0, transparent 55%),
+    radial-gradient(at var(--mesh3x) var(--mesh3y), #ec4899 0, transparent 50%),
+    radial-gradient(at var(--mesh4x) var(--mesh4y), #22d3ee 0, transparent 50%),
+    radial-gradient(at var(--mesh5x) var(--mesh5y), #fb923c 0, transparent 45%),
+    radial-gradient(at var(--mesh6x) var(--mesh6y), #2dd4bf 0, transparent 50%);
+  filter: blur(28px) saturate(1.15);
+  animation: fs-mesh 16s ease-in-out infinite alternate;
+}
+/* the shade that keeps the headline readable */
+.fs-band-blue::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgb(14 24 130 / 0.5), rgb(14 24 130 / 0.15) 45%, transparent 70%);
+}
+@keyframes fs-mesh {
+  0% {
+    --mesh1x: 8%;
+    --mesh1y: 12%;
+    --mesh2x: 48%;
+    --mesh2y: 4%;
+    --mesh3x: 92%;
+    --mesh3y: 10%;
+    --mesh4x: 18%;
+    --mesh4y: 92%;
+    --mesh5x: 60%;
+    --mesh5y: 96%;
+    --mesh6x: 96%;
+    --mesh6y: 70%;
+  }
+  33% {
+    --mesh1x: 30%;
+    --mesh1y: 40%;
+    --mesh2x: 70%;
+    --mesh2y: 20%;
+    --mesh3x: 80%;
+    --mesh3y: 55%;
+    --mesh4x: 5%;
+    --mesh4y: 60%;
+    --mesh5x: 40%;
+    --mesh5y: 80%;
+    --mesh6x: 85%;
+    --mesh6y: 95%;
+  }
+  66% {
+    --mesh1x: 15%;
+    --mesh1y: 75%;
+    --mesh2x: 35%;
+    --mesh2y: 15%;
+    --mesh3x: 95%;
+    --mesh3y: 35%;
+    --mesh4x: 45%;
+    --mesh4y: 95%;
+    --mesh5x: 75%;
+    --mesh5y: 60%;
+    --mesh6x: 60%;
+    --mesh6y: 10%;
+  }
+  100% {
+    --mesh1x: 45%;
+    --mesh1y: 20%;
+    --mesh2x: 90%;
+    --mesh2y: 30%;
+    --mesh3x: 65%;
+    --mesh3y: 90%;
+    --mesh4x: 10%;
+    --mesh4y: 35%;
+    --mesh5x: 25%;
+    --mesh5y: 100%;
+    --mesh6x: 100%;
+    --mesh6y: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fs-band-blue::before {
+    animation: none;
+  }
 }

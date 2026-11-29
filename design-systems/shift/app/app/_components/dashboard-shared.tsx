@@ -1,0 +1,241 @@
+"use client"
+
+// Pieces of the set-up dashboard: dates, the shortcut past setup, the
+// Needs you / All records tabs, and the all-clear state.
+import { useEffect, useRef, useState } from "react"
+import { cn } from "cn"
+
+import {
+  formatDate,
+  guessMapping,
+  parseCsv,
+  rowsToWorkers,
+  sampleCsv,
+  sampleFileName,
+  sampleProfile,
+  todayISO,
+  workerIssue,
+} from "../_lib/data"
+import { tr, useT } from "../_lib/i18n"
+import { HugeiconsIcon } from "@hugeicons/react"
+import {
+  CheckmarkCircle02Icon,
+  InboxIcon,
+  LeftToRightListBulletIcon,
+} from "@hugeicons/core-free-icons"
+import { Button } from "@/components/ui/button"
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { newId, setState } from "../_lib/store"
+
+// ---- dates --------------------------------------------------------------------
+
+const toDate = (iso: string) => {
+  const [y, m, d] = iso.split("-").map(Number)
+  return new Date(y, m - 1, d)
+}
+
+/** Whole days from one date to a later one. */
+export const daysBetween = (from: string, to: string) =>
+  Math.round((toDate(to).getTime() - toDate(from).getTime()) / 86_400_000)
+
+export const daysUntil = (iso: string) => daysBetween(todayISO(), iso)
+
+export const inDays = (n: number) =>
+  n <= 0
+    ? tr("today", "hoy")
+    : n === 1
+      ? tr("tomorrow", "mañana")
+      : tr(`in ${n} days`, `en ${n} días`)
+
+// ---- a shortcut past setup ----------------------------------------------------
+
+/**
+ * Loads the sample farm and its roster (leaving out the rows the sample file
+ * gets wrong on purpose) and turns the check-in on, so a reviewer can go
+ * straight to the dashboard without walking through setup.
+ */
+export function loadSampleDashboard() {
+  const profile = sampleProfile()
+  const sheet = { fileName: sampleFileName, ...parseCsv(sampleCsv) }
+  const all = rowsToWorkers(
+    sheet,
+    guessMapping(sheet.headers),
+    profile.locations,
+    newId
+  )
+  const workers = all.filter((w) => !workerIssue(w, all, profile.locations))
+  setState(() => ({
+    profile,
+    profileSaved: true,
+    workers,
+    live: true,
+    sampleAddressed: false,
+    addressed: {},
+  }))
+  window.scrollTo({ top: 0, behavior: "instant" })
+}
+
+// ---- the two views of the set-up dashboard --------------------------------------
+
+export type DashView = "needs" | "records"
+
+/**
+ * "Needs you" and "All records", as line tabs under the top band, so what to
+ * act on and the full history are never one long page.
+ */
+export function DashTabs({
+  value,
+  onChange,
+  openCount,
+  top = 64,
+  actions,
+  actionsVisible,
+}: {
+  value: DashView
+  onChange: (v: DashView) => void
+  openCount: number
+  /** where it pins, in px from the top of the window (the header is 64px tall) */
+  top?: number
+  /** shown at the far right of the bar, only while it is pinned */
+  actions?: React.ReactNode
+  /** set to decide when the actions show; otherwise they show while the bar is pinned */
+  actionsVisible?: boolean
+}) {
+  const t = useT()
+  // a marker just above the bar: once it scrolls past the pin line, the bar is stuck
+  const sentinel = useRef<HTMLDivElement>(null)
+  const [stuck, setStuck] = useState(false)
+  useEffect(() => {
+    const el = sentinel.current
+    if (!el) return
+    const io = new IntersectionObserver(
+      ([entry]) =>
+        setStuck(!entry.isIntersecting && entry.boundingClientRect.top < top),
+      { rootMargin: `-${top}px 0px 0px 0px`, threshold: 0 }
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [top])
+
+  // a full-width bar that pins under the header (or under the band's strip)
+  return (
+    <>
+      <div ref={sentinel} aria-hidden className="-mb-px h-px" />
+      <div
+        data-dash-tabs
+        className="sticky z-30 bg-[var(--band)]"
+        style={{ top }}
+      >
+        <div className="fs-wrap flex items-center justify-between gap-4 pt-3">
+          <Tabs value={value} onValueChange={(v) => onChange(v as DashView)}>
+            <TabsList
+              variant="line"
+              aria-label={t("Dashboard sections", "Secciones del panel")}
+            >
+              <TabsTrigger value="needs" className="group/tab after:bg-primary">
+                <TabIcon icon={InboxIcon} />
+                {t("Needs you", "Te necesita")}
+                {openCount > 0 && (
+                  <span className="inline-flex min-w-5 items-center justify-center rounded-[4px] bg-warning/14 px-1 text-xs text-warning tabular-nums">
+                    {openCount}
+                  </span>
+                )}
+              </TabsTrigger>
+              <TabsTrigger value="records" className="group/tab after:bg-primary">
+                <TabIcon icon={LeftToRightListBulletIcon} />
+                {t("All records", "Todos los registros")}
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+          {actions && (
+            // always in place, so it can animate both ways: it rises in and
+            // fades up when shown, and drops away when hidden
+            <div
+              inert={!(actionsVisible ?? stuck)}
+              aria-hidden={!(actionsVisible ?? stuck)}
+              className={cn(
+                "-mt-3 flex shrink-0 items-center gap-2 self-stretch transition-[opacity,translate] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
+                (actionsVisible ?? stuck)
+                  ? "translate-y-0 opacity-100"
+                  : "pointer-events-none translate-y-3 opacity-0"
+              )}
+            >
+              {actions}
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  )
+}
+
+/** A tab's icon, on a small tile in the same warm grey as the message bubbles. */
+function TabIcon({ icon }: { icon: typeof InboxIcon }) {
+  return (
+    <span
+      aria-hidden
+      className="grid size-6 shrink-0 place-items-center rounded-md bg-[var(--paper-2)] text-muted-foreground transition-colors group-data-[active]/tab:text-primary group-aria-selected/tab:text-primary"
+    >
+      <HugeiconsIcon icon={icon} strokeWidth={1.75} className="size-3.5" />
+    </span>
+  )
+}
+
+// ---- when nothing is open ---------------------------------------------------------
+
+/**
+ * The Needs you tab once every concern is addressed: a clear "nothing needs
+ * you" with when the next check-in goes out, and a way to the record.
+ */
+export function AllClear({
+  paydays,
+  nextPayday,
+  workers,
+  onRecords,
+}: {
+  paydays: number
+  nextPayday: string
+  workers: number
+  onRecords: () => void
+}) {
+  const t = useT()
+  return (
+    <Empty className="py-16 sm:py-24">
+      <EmptyHeader>
+        {/* a fresh lime-to-mint tile and a clean green check */}
+        <EmptyMedia
+          variant="icon"
+          className="bg-[linear-gradient(135deg,rgb(190_242_100/0.26),rgb(74_222_128/0.2))] text-[#16a34a]"
+        >
+          <HugeiconsIcon
+            icon={CheckmarkCircle02Icon}
+            strokeWidth={2}
+            aria-hidden
+          />
+        </EmptyMedia>
+        <EmptyTitle>
+          {t("Nothing needs your attention.", "Nada necesita tu atención.")}
+        </EmptyTitle>
+        <EmptyDescription>
+          {t(
+            `Every concern from ${paydays} paydays is addressed. The next check-in goes out ${formatDate(nextPayday)} to ${workers} workers.`,
+            `Cada inquietud de ${paydays} días de pago está atendida. El próximo check-in sale el ${formatDate(nextPayday)} a ${workers} trabajadores.`
+          )}
+        </EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <Button variant="outline" onClick={onRecords}>
+          {t("See all records", "Ver todos los registros")}
+        </Button>
+      </EmptyContent>
+    </Empty>
+  )
+}

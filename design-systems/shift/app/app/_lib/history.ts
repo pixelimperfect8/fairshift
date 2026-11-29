@@ -29,7 +29,7 @@ const PAYDAYS = 6
 const drift = [0, 1, -1, 2, 0, 1]
 
 export function buildHistory(state: State): { paydays: PaydayResult[]; concerns: Concern[] } {
-  const { profile, workers, sampleAddressed } = state
+  const { profile, workers, sampleAddressed, addressed = {} } = state
   const today = todayISO()
   const total = workers.length
 
@@ -64,7 +64,7 @@ export function buildHistory(state: State): { paydays: PaydayResult[]; concerns:
       what: "Missed meal breaks",
       where: first,
       raised: at(0),
-      addressedOn: sampleAddressed ? today : null,
+      addressedOn: addressed["meal-breaks"]?.on ?? (sampleAddressed ? today : null),
       did: "Premium pay added to the next check. Schedule reviewed with the crew lead.",
       next: "Add one hour of premium pay for each of them to the next check, then go over that day's schedule with the crew lead.",
     },
@@ -73,8 +73,10 @@ export function buildHistory(state: State): { paydays: PaydayResult[]; concerns:
       what: "Overtime missing from one check",
       where: second,
       raised: at(1),
-      addressedOn: after(at(1), 1),
+      // still open in the sample, so the dashboard has two concerns to work through
+      addressedOn: addressed.overtime?.on ?? null,
       did: "Hours corrected and paid on the next check.",
+      next: "Check that week's timesheet against the check, then pay the missing overtime on the next check.",
     },
     {
       id: "water",

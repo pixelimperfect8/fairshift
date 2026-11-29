@@ -1,0 +1,514 @@
+// The record behind dashboard versions B and C. Every check-in each person got,
+// and every answer they gave, kept as sent; the concerns those answers raised,
+// who each went to, and a dated, numbered ledger of check-ins, concerns and
+// notes. All sample data, worked out from the roster and the history in
+// history.ts so the people, counts and dates agree everywhere.
+import { addDaysISO, formatDate, todayISO } from "./data"
+import { getLang, tr } from "./i18n"
+import { buildHistory, type Concern } from "./history"
+import type { State, Worker } from "./store"
+
+// ---- questions ----------------------------------------------------------------
+
+type Line = { es: string; en: string }
+
+export type Topic = "breaks" | "pay" | "heat" | "gear" | "schedule"
+
+const ASK: Record<Topic, Line> = {
+  breaks: {
+    es: "¿Tomaste todos tus descansos y periodos de comida desde tu último día de pago?",
+    en: "Did you get all your meal and rest breaks since your last payday?",
+  },
+  pay: {
+    es: "¿Tu último cheque estuvo correcto, incluyendo horas extra?",
+    en: "Was your last check right, including overtime?",
+  },
+  heat: {
+    es: "¿Tuviste agua fresca y sombra durante tu turno?",
+    en: "Did you have cool water and shade during your shift?",
+  },
+  gear: {
+    es: "¿Tienes el equipo que necesitas para trabajar seguro?",
+    en: "Do you have the gear you need to work safely?",
+  },
+  schedule: {
+    es: "¿Recibiste tu horario de la semana con anticipación?",
+    en: "Did you get your schedule for the week ahead of time?",
+  },
+}
+
+const TOPIC_NAME: Record<Topic, Line> = {
+  breaks: { en: "Breaks", es: "Descansos" },
+  pay: { en: "Pay", es: "Pago" },
+  heat: { en: "Water and shade", es: "Agua y sombra" },
+  gear: { en: "Gear", es: "Equipo" },
+  schedule: { en: "Schedule", es: "Horario" },
+}
+/** A question's topic in a word or two, in the current language. */
+export const topicName = (t: Topic) => tr(TOPIC_NAME[t].en, TOPIC_NAME[t].es)
+
+const YES_NO: Line = { es: "Responde 1 para Sí, 2 para No.", en: "Reply 1 for Yes, 2 for No." }
+const FOLLOW_UP: Line = {
+  es: "Gracias. ¿Qué pasó? Puedes contestar con tus palabras, o saltar esta pregunta.",
+  en: "Thanks. What happened? You can answer in your own words, or skip this one.",
+}
+const CLOSING: Line = {
+  es: "Gracias. Eso es todo hasta el próximo día de pago.",
+  en: "Thanks. That's all until next payday.",
+}
+const intro = (first: string, business: string): Line => ({
+  es: `Hola ${first}, hoy es día de pago en ${business}. 3 preguntas rápidas, todas opcionales, y tus respuestas no afectan tu pago.`,
+  en: `Hi ${first}, it's payday at ${business}. 3 quick questions, all optional, and your answers won't affect your pay.`,
+})
+
+// ---- threads ------------------------------------------------------------------
+
+export type Message = {
+  from: "fairshift" | "worker" | "note"
+  /** as sent or received, in the worker's language */
+  text: string
+  /** the language it was sent in */
+  lang: "en" | "es"
+  /** the same message in the other language, shown when the interface reads differently */
+  alt?: string
+  time: string
+  /** a check-in question (its English is always shown) */
+  question?: boolean
+}
+
+export type Person = Pick<Worker, "name" | "language" | "location" | "manager">
+export type Thread = { worker: Person; messages: Message[] }
+
+export type Answer = {
+  topic: Topic
+  /** "1" yes, "2" no, null when the question was left unanswered */
+  reply: "1" | "2" | null
+  /** what they wrote after answering 2 */
+  said?: Line
+  time?: string
+}
+
+/** One person's check-in on one payday. */
+export type Checkin = {
+  payday: string
+  worker: Person
+  answered: boolean
+  answers: Answer[]
+}
+
+const isSpanish = (lang: string) => /^span|^esp/i.test(lang)
+const first = (name: string) => name.split(/\s+/)[0]
+
+/** The check-in as the person's phone shows it. `only` keeps one question's exchange. */
+export function checkinThread(c: Checkin, business: string, only?: Topic): Thread {
+  const es = isSpanish(c.worker.language)
+  const lang = es ? "es" : "en"
+  const say = (l: Line) => (es ? l.es : l.en)
+  const alt = (l: Line) => (es ? l.en : l.es)
+  const ui = getLang()
+  const note = (en: string, esText: string): Message => ({ from: "note", text: ui === "es" ? esText : en, lang: ui, time: "" })
+  const messages: Message[] = []
+  if (!only) {
+    const hi = intro(first(c.worker.name), business)
+    messages.push({ from: "fairshift", text: say(hi), alt: alt(hi), lang, time: "4:00 PM" })
+  }
+  c.answers.forEach((a, k) => {
+    if (only && a.topic !== only) return
+    const q: Line = {
+      es: `P${k + 1}: ${ASK[a.topic].es} ${YES_NO.es}`,
+      en: `Q${k + 1}: ${ASK[a.topic].en} ${YES_NO.en}`,
+    }
+    messages.push({ from: "fairshift", text: say(q), alt: alt(q), lang, time: "4:00 PM", question: true })
+    if (!c.answered) {
+      messages.push(note("No reply to this check-in.", "No respondió a este check-in."))
+      return
+    }
+    if (!a.reply) {
+      messages.push(note("Left this one unanswered.", "Dejó esta pregunta sin responder."))
+      return
+    }
+    messages.push({ from: "worker", text: a.reply, lang, time: a.time ?? "" })
+    if (a.reply === "2" && a.said) {
+      messages.push({ from: "fairshift", text: say(FOLLOW_UP), alt: alt(FOLLOW_UP), lang, time: a.time ?? "" })
+      messages.push({ from: "worker", text: say(a.said), alt: alt(a.said), lang, time: a.time ?? "" })
+    }
+  })
+  if (!only && c.answered)
+    messages.push({ from: "fairshift", text: say(CLOSING), alt: alt(CLOSING), lang, time: c.answers.at(-1)?.time ?? "" })
+  return { worker: c.worker, messages }
+}
+
+/** Each answer in a few words: "Yes", "No", or "No answer". */
+export const answerWord = (a: Answer, answered: boolean) =>
+  !answered
+    ? tr("No reply", "Sin respuesta")
+    : a.reply === "1"
+      ? tr("Yes", "Sí")
+      : a.reply === "2"
+        ? "No"
+        : tr("No answer", "Sin contestar")
+
+// ---- the concerns in Spanish ----------------------------------------------------
+
+const CONCERN_ES: Record<string, { what: string; did: string; next?: string }> = {
+  "meal-breaks": {
+    what: "Periodos de comida perdidos",
+    did: "Se agregó pago adicional al siguiente cheque. Se revisó el horario con el encargado de la cuadrilla.",
+    next: "Agrega una hora de pago adicional para cada uno en el próximo cheque y luego revisa el horario de ese día con el encargado de la cuadrilla.",
+  },
+  overtime: {
+    what: "Faltaron horas extra en un cheque",
+    did: "Se corrigieron las horas y se pagaron en el siguiente cheque.",
+    next: "Revisa la hoja de horas de esa semana contra el cheque y paga las horas extra que faltan en el próximo cheque.",
+  },
+  water: { what: "El agua potable se acabó a media tarde", did: "Se agregó un segundo enfriador de agua a la camioneta de la cuadrilla." },
+  canopy: { what: "Lona de sombra rota", did: "La lona se reemplazó el mismo día." },
+  gloves: { what: "Se acabaron los guantes a media jornada", did: "Ahora hay una caja extra de guantes en la bodega." },
+  "rest-break": {
+    what: "Descanso de la tarde recortado",
+    did: "Los horarios de descanso se publicaron en la estación de lavado y se confirmaron con el encargado de la cuadrilla.",
+  },
+}
+
+/**
+ * A concern's words in the current language. A note someone typed is kept as
+ * they wrote it, so pass it as `note` and it wins over the sample text.
+ */
+export function concernText(c: Concern, note?: string) {
+  const es = getLang() === "es" ? CONCERN_ES[c.id] : undefined
+  return {
+    what: es?.what ?? c.what,
+    did: note ?? es?.did ?? c.did,
+    next: es?.next ?? c.next,
+  }
+}
+
+// ---- what the people who raised each concern wrote ----------------------------
+
+function concernTopic(c: Concern): Topic {
+  return (
+    { "meal-breaks": "breaks", overtime: "pay", water: "heat", canopy: "heat", gloves: "gear" } as Record<string, Topic>
+  )[c.id] ?? "breaks"
+}
+
+function concernWords(c: Concern, manager: string): Line[] {
+  const day = addDaysISO(c.raised, -2)
+  const wd = (lang: string) => {
+    const [y, m, d] = day.split("-").map(Number)
+    return new Date(y, m - 1, d).toLocaleDateString(lang, { weekday: "long" })
+  }
+  const es = wd("es-US")
+  const en = wd("en-US")
+  switch (c.id) {
+    case "meal-breaks":
+      return [
+        {
+          es: `El ${es} no tuvimos hora de comida. ${first(manager)} dijo que había que terminar la fila primero.`,
+          en: `On ${en} we didn't get a meal break. ${first(manager)} said we had to finish the row first.`,
+        },
+        {
+          es: `El ${es} trabajamos toda la mañana sin parar para comer. No comimos hasta las 3.`,
+          en: `On ${en} we worked all morning without a break to eat. We didn't eat until 3.`,
+        },
+      ]
+    case "overtime":
+      return [{ es: "Trabajé 46 horas esa semana y el cheque solo muestra 40.", en: "I worked 46 hours that week and the check only shows 40." }]
+    case "water":
+      return [{ es: "Se acabó el agua como a las 2 de la tarde.", en: "The water ran out around 2 in the afternoon." }]
+    case "canopy":
+      return [{ es: "La lona de sombra está rota, casi no da sombra.", en: "The shade canopy is torn. It barely gives any shade." }]
+    case "gloves":
+      return [{ es: "No había guantes a media jornada.", en: "There were no gloves left by the middle of the shift." }]
+    default:
+      return [{ es: "El descanso de la tarde fue de 5 minutos, no de 10.", en: "The afternoon rest break was 5 minutes, not 10." }]
+  }
+}
+
+export type ConcernDetail = Concern & {
+  topic: Topic
+  /** the exchange behind the concern, one per person who raised it */
+  threads: Thread[]
+  /** a manager the replies name; the concern goes to the owner instead */
+  namesManager?: string
+  /** who the concern went to */
+  sentTo: string
+  /** when it was marked addressed, as a time of day */
+  addressedAt?: string
+}
+
+// ---- building it all ----------------------------------------------------------
+
+const hash = (s: string) => {
+  let h = 2166136261
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619)
+  return h >>> 0
+}
+const clock = (minutesAfter4pm: number) => {
+  const total = 16 * 60 + minutesAfter4pm
+  const h = Math.floor(total / 60)
+  return `${h > 12 ? h - 12 : h}:${String(total % 60).padStart(2, "0")} PM`
+}
+
+const ROTATION: Topic[] = ["pay", "heat", "gear", "schedule"]
+
+export function buildRecordData(state: State) {
+  const { profile, workers, addressed = {} } = state
+  const { paydays, concerns } = buildHistory(state)
+  const managers = new Set(workers.map((w) => w.manager).filter(Boolean))
+  const owner = profile.contactName || "the owner"
+  const person = (w: Worker): Person => ({ name: w.name, language: w.language, location: w.location, manager: w.manager })
+
+  // who raised each concern: people who manage no one, Spanish speakers first
+  const raisedBy = new Map<string, { worker: Person; said: Line }[]>()
+  concerns.forEach((c, ci) => {
+    const here = workers.filter((w) => w.location === c.where)
+    const crew = here
+      .filter((w) => !managers.has(w.name))
+      .sort((a, b) => Number(isSpanish(b.language)) - Number(isSpanish(a.language)))
+    const pool = crew.length ? crew : here
+    const manager = pool[0]?.manager || "the crew lead"
+    const words = concernWords(c, manager)
+    raisedBy.set(
+      c.id,
+      pool.length
+        ? words.map((said, i) => ({ worker: person(pool[(ci + i) % pool.length]), said }))
+        : []
+    )
+  })
+
+  // every person's check-in, every payday
+  const checkins: Checkin[] = []
+  paydays.forEach((p, i) => {
+    const raisedHere = concerns.filter((c) => c.raised === p.iso)
+    const needed = [...new Set(raisedHere.map(concernTopic).filter((t) => t !== "breaks"))]
+    const topics: Topic[] = ["breaks", ...needed]
+    for (let k = 0; topics.length < 3; k++) {
+      const t = ROTATION[(i + k) % ROTATION.length]
+      if (!topics.includes(t)) topics.push(t)
+    }
+    const reporters = new Map<string, { topic: Topic; said: Line }>()
+    for (const c of raisedHere)
+      for (const r of raisedBy.get(c.id) ?? []) reporters.set(r.worker.name, { topic: concernTopic(c), said: r.said })
+
+    p.byLocation.forEach((loc, li) => {
+      const here = workers.filter((w) => w.location === loc.name)
+      const candidates = here.filter((w) => !reporters.has(w.name))
+      const quietCount = Math.min(loc.total - loc.answered, candidates.length)
+      const start = (i * 3 + li) % Math.max(candidates.length, 1)
+      const quiet = new Set(
+        Array.from({ length: quietCount }, (_, k) => candidates[(start + k) % candidates.length].name)
+      )
+      for (const w of here) {
+        const answered = !quiet.has(w.name)
+        const mine = reporters.get(w.name)
+        let minute = 3 + (hash(w.name + p.iso) % 150)
+        const answers: Answer[] = topics.map((topic, k) => {
+          minute += 1 + (hash(w.name + p.iso + k) % 3)
+          const time = clock(minute)
+          if (mine?.topic === topic) return { topic, reply: "2", said: mine.said, time }
+          // now and then someone leaves a later question unanswered
+          if (k > 0 && hash(w.name + p.iso + topic) % 11 === 0) return { topic, reply: null }
+          return { topic, reply: "1", time }
+        })
+        checkins.push({ payday: p.iso, worker: person(w), answered, answers })
+      }
+    })
+  })
+
+  const details = concerns.map((c, ci): ConcernDetail => {
+    const topic = concernTopic(c)
+    const threads = (raisedBy.get(c.id) ?? []).map((r) => {
+      const ck = checkins.find((x) => x.payday === c.raised && x.worker.name === r.worker.name)
+      return ck ? checkinThread(ck, profile.name, topic) : { worker: r.worker, messages: [] }
+    })
+    const manager = raisedBy.get(c.id)?.[0]?.worker.manager
+    const namesManager = c.id === "meal-breaks" && manager && managers.has(manager) ? manager : undefined
+    return {
+      ...c,
+      ...concernText(c, addressed[c.id]?.note),
+      topic,
+      threads,
+      namesManager,
+      sentTo: owner,
+      addressedAt: c.addressedOn
+        ? (addressed[c.id]?.at ?? `${9 + (ci % 3)}:${String(10 + ci * 7).padStart(2, "0")} AM`)
+        : undefined,
+    }
+  })
+
+  return { paydays, concerns: details, checkins }
+}
+
+/** Kept for the callers that only need concerns. */
+export const buildDetails = (state: State) => buildRecordData(state)
+
+// ---- the ledger ---------------------------------------------------------------
+
+export type EntryKind = "check-in" | "raised" | "routed" | "addressed"
+
+export type Entry = {
+  /** in the order written, starting at 1; never reused */
+  no: number
+  date: string
+  time: string
+  kind: EntryKind
+  title: string
+  detail: string
+  by: string
+  where?: string
+  concernId?: string
+  /** for a check-in entry, the payday it belongs to */
+  payday?: string
+}
+
+const entryLabel: Record<EntryKind, Line> = {
+  "check-in": { en: "Check-in sent", es: "Check-in enviado" },
+  raised: { en: "Concern raised", es: "Inquietud recibida" },
+  routed: { en: "Routed", es: "Redirigida" },
+  addressed: { en: "Addressed", es: "Atendida" },
+}
+export const kindLabel = (k: EntryKind) => tr(entryLabel[k].en, entryLabel[k].es)
+
+/** Every check-in, concern, routing and note, oldest first, numbered as written. */
+export function buildLedger(state: State) {
+  const { paydays, concerns, checkins } = buildRecordData(state)
+  const owner = state.profile.contactName
+  const raw: Omit<Entry, "no">[] = []
+
+  for (const p of [...paydays].reverse()) {
+    raw.push({
+      date: p.iso,
+      time: "4:00 PM",
+      kind: "check-in",
+      title: tr(`Payday check-in to ${p.total} workers`, `Check-in de día de pago a ${p.total} trabajadores`),
+      detail: tr(
+        `${p.answered} of ${p.total} answered. Every reply is kept as sent.`,
+        `Respondieron ${p.answered} de ${p.total}. Cada respuesta se guarda tal como se envió.`
+      ),
+      by: "FairShift",
+      payday: p.iso,
+    })
+    for (const c of concerns.filter((x) => x.raised === p.iso)) {
+      const people = c.threads.map((t) => t.worker.name).join(tr(" and ", " y "))
+      raw.push({
+        date: c.raised,
+        time: "6:00 PM",
+        kind: "raised",
+        title: c.what,
+        detail: tr(
+          `Raised by ${people}, in reply to the ${topicName(c.topic).toLowerCase()} question.`,
+          `La planteó ${people}, al responder la pregunta sobre ${topicName(c.topic).toLowerCase()}.`
+        ),
+        by: "FairShift",
+        where: c.where,
+        concernId: c.id,
+      })
+      if (c.namesManager)
+        raw.push({
+          date: c.raised,
+          time: "6:00 PM",
+          kind: "routed",
+          title: c.what,
+          detail: tr(
+            `A reply names ${c.namesManager}, so this went to ${c.sentTo} and not to ${first(c.namesManager)}.`,
+            `Una respuesta menciona a ${c.namesManager}, así que esto fue a ${c.sentTo} y no a ${first(c.namesManager)}.`
+          ),
+          by: "FairShift",
+          where: c.where,
+          concernId: c.id,
+        })
+    }
+  }
+  for (const c of concerns)
+    if (c.addressedOn)
+      raw.push({
+        date: c.addressedOn,
+        time: c.addressedAt ?? "9:00 AM",
+        kind: "addressed",
+        title: c.what,
+        detail: c.did,
+        by: owner,
+        where: c.where,
+        concernId: c.id,
+      })
+
+  const minutes = (t: string) => {
+    const [, h, m, ap] = t.match(/(\d+):(\d+) (AM|PM)/) ?? ["", "0", "0", "AM"]
+    return ((+h % 12) + (ap === "PM" ? 12 : 0)) * 60 + +m
+  }
+  const order: EntryKind[] = ["check-in", "raised", "routed", "addressed"]
+  const sorted = raw.sort(
+    (a, b) =>
+      a.date.localeCompare(b.date) ||
+      minutes(a.time) - minutes(b.time) ||
+      order.indexOf(a.kind) - order.indexOf(b.kind)
+  )
+  const entries: Entry[] = sorted.map((e, i) => ({ ...e, no: i + 1 }))
+  const replies = checkins.filter((c) => c.answered).reduce((n, c) => n + c.answers.filter((a) => a.reply).length, 0)
+  return {
+    entries,
+    concerns,
+    paydays,
+    checkins,
+    replies,
+    since: paydays[paydays.length - 1]?.iso ?? todayISO(),
+  }
+}
+
+export const entryNo = (n: number) => String(n).padStart(4, "0")
+
+// ---- export -------------------------------------------------------------------
+
+const csvCell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)
+
+/**
+ * The whole record as a CSV: the ledger entries, then every reply to every
+ * check-in, each under the number of the check-in it answered.
+ */
+export function recordCsv(state: State) {
+  const { entries, checkins } = buildLedger(state)
+  const head = [
+    tr("Entry", "Entrada"), tr("Date", "Fecha"), tr("Time", "Hora"), tr("Type", "Tipo"), tr("Subject", "Asunto"),
+    tr("Location", "Lugar"), tr("By", "Por"), tr("As written", "Tal como se escribió"), tr("In English", "En inglés"),
+  ]
+  const reply = tr("Reply", "Respuesta")
+  const rows: string[][] = entries.map((e) => [
+    entryNo(e.no), e.date, e.time, kindLabel(e.kind), e.title, e.where ?? "", e.by, e.detail, "",
+  ])
+  for (const e of entries.filter((x) => x.kind === "check-in")) {
+    let n = 0
+    for (const c of checkins.filter((x) => x.payday === e.payday)) {
+      const es = isSpanish(c.worker.language)
+      if (!c.answered) {
+        rows.push([`${entryNo(e.no)}.${String(++n).padStart(2, "0")}`, e.date, "", reply, tr("Payday check-in", "Check-in de día de pago"), c.worker.location, c.worker.name, tr("No reply", "Sin respuesta"), "No reply"])
+        continue
+      }
+      c.answers.forEach((a, k) => {
+        const q = tr(`Q${k + 1}: ${ASK[a.topic].en}`, `P${k + 1}: ${ASK[a.topic].es}`)
+        const sent = a.reply ?? tr("No answer", "Sin contestar")
+        const english = a.reply === "1" ? "Yes" : a.reply === "2" ? "No" : "No answer"
+        rows.push([`${entryNo(e.no)}.${String(++n).padStart(2, "0")}`, e.date, a.time ?? "", reply, q, c.worker.location, c.worker.name, sent, english])
+        if (a.said)
+          rows.push([`${entryNo(e.no)}.${String(++n).padStart(2, "0")}`, e.date, a.time ?? "", reply, `${q} ${tr("(what happened)", "(qué pasó)")}`, c.worker.location, c.worker.name, es ? a.said.es : a.said.en, a.said.en])
+      })
+    }
+  }
+  return [head, ...rows].map((r) => r.map(csvCell).join(",")).join("\n")
+}
+
+export function downloadRecord(state: State) {
+  const slug = state.profile.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "fairshift"
+  const name = `${slug}-${tr("record", "registro")}-${todayISO()}.csv`
+  const blob = new Blob(["﻿" + recordCsv(state)], { type: "text/csv;charset=utf-8" })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement("a")
+  a.href = url
+  a.download = name
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  return name
+}
+
+export const sinceLine = (iso: string) => `Kept since ${formatDate(iso, "short")}`

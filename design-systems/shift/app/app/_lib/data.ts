@@ -1,22 +1,42 @@
 // Fixed choices, formatting, validation and the sample business.
 // Lindero Verde Farms is made up. So are its people and their 555 numbers.
+import { locale, tr } from "./i18n"
 import type { Location, Profile, Schedule, Worker } from "./store"
 
+// Labels are getters, so whoever reads them gets the current language.
+// The stored value never changes.
+const option = (value: string, en: string, es: string) => ({
+  value,
+  get label() {
+    return tr(en, es)
+  },
+})
+
 export const industries = [
-  { value: "farm", label: "Farm or field crew" },
-  { value: "restaurant", label: "Restaurant" },
-  { value: "retail", label: "Retail" },
-  { value: "construction", label: "Construction" },
-  { value: "care", label: "Care" },
-  { value: "office", label: "Office" },
-  { value: "other", label: "Something else" },
+  option("farm", "Farm or field crew", "Granja o cuadrilla de campo"),
+  option("restaurant", "Restaurant", "Restaurante"),
+  option("retail", "Retail", "Comercio"),
+  option("construction", "Construction", "Construcción"),
+  option("care", "Care", "Cuidado de personas"),
+  option("office", "Office", "Oficina"),
+  option("other", "Something else", "Otra cosa"),
 ]
 
+const schedule = (value: Schedule, en: string, es: string, n: number) => ({
+  value,
+  get label() {
+    return tr(en, es)
+  },
+  get hint() {
+    return tr(`${n} paydays a year`, `${n} días de pago al año`)
+  },
+})
+
 export const schedules: { value: Schedule; label: string; hint: string }[] = [
-  { value: "weekly", label: "Weekly", hint: "52 paydays a year" },
-  { value: "biweekly", label: "Every two weeks", hint: "26 paydays a year" },
-  { value: "semimonthly", label: "Twice a month", hint: "24 paydays a year" },
-  { value: "monthly", label: "Monthly", hint: "12 paydays a year" },
+  schedule("weekly", "Weekly", "Semanal", 52),
+  schedule("biweekly", "Every two weeks", "Cada dos semanas", 26),
+  schedule("semimonthly", "Twice a month", "Dos veces al mes", 24),
+  schedule("monthly", "Monthly", "Mensual", 12),
 ]
 
 // English and Spanish, then the languages the PRD names for first review.
@@ -52,6 +72,19 @@ export function normaliseLanguage(raw: string) {
   if (!key) return "English"
   return languageAliases[key] ?? raw.trim()
 }
+
+const languageNames: Record<string, string> = {
+  English: "Inglés",
+  Spanish: "Español",
+  Chinese: "Chino",
+  Tagalog: "Tagalo",
+  Vietnamese: "Vietnamita",
+  Korean: "Coreano",
+}
+
+/** A stored language name (always English) shown in the current language. */
+export const languageLabel = (stored: string) =>
+  tr(stored, languageNames[stored] ?? stored)
 
 export const labelOf = (
   list: { value: string; label: string }[],
@@ -100,7 +133,7 @@ export function nextFridayISO() {
 export function formatDate(iso: string, style: "long" | "short" = "long") {
   if (!iso) return ""
   return parseISO(iso).toLocaleDateString(
-    "en-US",
+    locale(),
     style === "long"
       ? { weekday: "long", month: "short", day: "numeric" }
       : { month: "short", day: "numeric" }
@@ -108,7 +141,7 @@ export function formatDate(iso: string, style: "long" | "short" = "long") {
 }
 
 export const formatShort = (d: Date) =>
-  d.toLocaleDateString("en-US", { month: "short", day: "numeric" })
+  d.toLocaleDateString(locale(), { month: "short", day: "numeric" })
 
 // ---- phone numbers ---------------------------------------------------------
 
@@ -143,8 +176,8 @@ export type ProfileErrors = Partial<
 
 export function validateProfile(p: Profile): ProfileErrors {
   const e: ProfileErrors = {}
-  if (!p.name.trim()) e.name = "Enter your business name."
-  if (!p.industry) e.industry = "Choose the industry closest to yours."
+  if (!p.name.trim()) e.name = tr("Enter your business name.", "Escribe el nombre de tu negocio.")
+  if (!p.industry) e.industry = tr("Choose the industry closest to yours.", "Elige la industria más parecida a la tuya.")
 
   const perLocation: Record<string, string> = {}
   const seen = new Set<string>()
@@ -153,28 +186,40 @@ export function validateProfile(p: Profile): ProfileErrors {
     if (!key) {
       perLocation[l.id] =
         p.locations.length > 1
-          ? "Give this location a name, or remove it."
-          : "Give this location a name, like Home ranch."
+          ? tr("Give this location a name, or remove it.", "Ponle nombre a esta ubicación o quítala.")
+          : tr("Give this location a name, like Home ranch.", "Ponle nombre a esta ubicación, como Rancho principal.")
     } else if (seen.has(key)) {
       perLocation[l.id] =
-        "Another location has this name. Change one so crews can be told apart."
+        tr(
+          "Another location has this name. Change one so crews can be told apart.",
+          "Otra ubicación tiene este nombre. Cambia uno para distinguir las cuadrillas."
+        )
     }
     seen.add(key)
   }
   if (Object.keys(perLocation).length) e.location = perLocation
-  if (!p.locations.length) e.locations = "Add at least one location."
+  if (!p.locations.length) e.locations = tr("Add at least one location.", "Agrega al menos una ubicación.")
 
-  if (!p.schedule) e.schedule = "Choose how often you run payroll."
-  if (!p.nextPayday) e.nextPayday = "Choose your next payday."
+  if (!p.schedule) e.schedule = tr("Choose how often you run payroll.", "Elige cada cuánto pagas la nómina.")
+  if (!p.nextPayday) e.nextPayday = tr("Choose your next payday.", "Elige tu próximo día de pago.")
   else if (p.nextPayday < todayISO())
-    e.nextPayday = "That date has passed. Choose today or a later date."
+    e.nextPayday = tr("That date has passed. Choose today or a later date.", "Esa fecha ya pasó. Elige hoy o una fecha posterior.")
 
   if (!p.contactName.trim())
-    e.contactName = "Enter the name of the person who should hear about concerns."
+    e.contactName = tr(
+      "Enter the name of the person who should hear about concerns.",
+      "Escribe el nombre de la persona que debe enterarse de las inquietudes."
+    )
   if (!isPhone(p.contactMobile))
-    e.contactMobile = "Enter a 10-digit mobile number, like (530) 555-0142."
+    e.contactMobile = tr(
+      "Enter a 10-digit mobile number, like (530) 555-0142.",
+      "Escribe un número de celular de 10 dígitos, como (530) 555-0142."
+    )
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.contactEmail.trim()))
-    e.contactEmail = "Enter an email address, like name@yourfarm.com."
+    e.contactEmail = tr(
+      "Enter an email address, like name@yourfarm.com.",
+      "Escribe un correo electrónico, como nombre@tugranja.com."
+    )
   return e
 }
 
@@ -192,20 +237,32 @@ export function validateWorker(
   locations: Location[]
 ): WorkerErrors {
   const e: WorkerErrors = {}
-  if (!w.name.trim()) e.name = "Enter this person's name."
+  if (!w.name.trim()) e.name = tr("Enter this person's name.", "Escribe el nombre de esta persona.")
   if (!w.mobile.trim())
-    e.mobile = "Add a mobile number. The check-in arrives by text."
+    e.mobile = tr(
+      "Add a mobile number. The check-in arrives by text.",
+      "Agrega un número de celular. El check-in llega por mensaje de texto."
+    )
   else if (!isPhone(w.mobile))
-    e.mobile = "Enter all 10 digits of the mobile number, like (530) 555-0142."
+    e.mobile = tr(
+      "Enter all 10 digits of the mobile number, like (530) 555-0142.",
+      "Escribe los 10 dígitos del número de celular, como (530) 555-0142."
+    )
   else if (others.some((o) => phoneDigits(o.mobile) === phoneDigits(w.mobile)))
     e.mobile =
-      "Someone else on the roster has this number. Each person needs their own."
+      tr(
+      "Someone else on the roster has this number. Each person needs their own.",
+      "Alguien más en la lista de trabajadores tiene este número. Cada persona necesita el suyo."
+    )
   if (!languages.includes(w.language))
-    e.language = "Choose the language this person reads best."
+    e.language = tr("Choose the language this person reads best.", "Elige el idioma que esta persona lee mejor.")
   if (!locations.some((l) => l.name === w.location))
     e.location = w.location
-      ? `"${w.location}" is not one of your locations. Choose one from the list.`
-      : "Choose where this person works."
+      ? tr(
+          `"${w.location}" is not one of your locations. Choose one from the list.`,
+          `"${w.location}" no es una de tus ubicaciones. Elige una de la lista.`
+        )
+      : tr("Choose where this person works.", "Elige dónde trabaja esta persona.")
   return e
 }
 
@@ -220,24 +277,26 @@ export function workerIssue(
     all.filter((o) => o.id !== w.id),
     locations
   )
-  if (e.name) return "Name missing"
+  if (e.name) return tr("Name missing", "Falta el nombre")
   if (e.mobile) {
-    if (!w.mobile.trim()) return "Mobile number missing"
-    return isPhone(w.mobile) ? "Mobile number used twice" : "Mobile number incomplete"
+    if (!w.mobile.trim()) return tr("Mobile number missing", "Falta el celular")
+    return isPhone(w.mobile) ? tr("Mobile number used twice", "Celular repetido")
+      : tr("Mobile number incomplete", "Celular incompleto")
   }
-  if (e.language) return "Language not recognised"
-  if (e.location) return w.location ? "Location not in your profile" : "Location missing"
+  if (e.language) return tr("Language not recognised", "Idioma no reconocido")
+  if (e.location) return w.location ? tr("Location not in your profile", "Ubicación fuera de tu perfil")
+      : tr("Location missing", "Falta la ubicación")
   return null
 }
 
 // ---- spreadsheet -----------------------------------------------------------
 
 export const rosterFields = [
-  { key: "name", label: "Name", required: true },
-  { key: "mobile", label: "Mobile", required: true },
-  { key: "language", label: "Language", required: false },
-  { key: "location", label: "Location", required: false },
-  { key: "manager", label: "Manager", required: false },
+  { key: "name", get label() { return tr("Name", "Nombre") }, required: true },
+  { key: "mobile", get label() { return tr("Mobile", "Celular") }, required: true },
+  { key: "language", get label() { return tr("Language", "Idioma") }, required: false },
+  { key: "location", get label() { return tr("Location", "Ubicación") }, required: false },
+  { key: "manager", get label() { return tr("Manager", "Encargado") }, required: false },
 ] as const
 
 export type RosterField = (typeof rosterFields)[number]["key"]

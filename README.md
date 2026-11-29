@@ -65,6 +65,8 @@ Then open http://localhost:3920/app.
 - **State** is kept in the browser's localStorage. "Start over" in the header clears it.
 - **Sample data:** "Fill in sample details" and "Use the sample file" load a made-up farm, Lindero Verde Farms. The past paydays and the record are generated from the roster in `_lib/history.ts`.
 - **Palette:** the prototype wears the version 2-A light palette, scoped to its own wrapper in `prototype.css`, so the design system page at `/` is unchanged.
+- **Dashboard:** once the check-in is live, the dashboard has two tabs. **Needs you** lists open concerns by payday, one open at a time, each as the text threads it came from (the original Spanish with the English under it) and a note field to mark it addressed. **All records** is a read-only event log: every check-in, reply, concern, routing and note as a dated, numbered row, with a side panel for the full entry. The record exports as CSV, and the manager routing rule is shown under it. The data is built in `_lib/ledger.ts`; the shared pieces are in `_components/record.tsx` and `_components/event-log.tsx`.
+- **Skip setup:** the first visit has a link that loads the sample farm and opens the dashboard.
 - **One-page build:** building with `NEXT_PUBLIC_PROTOTYPE_SINGLE=1` keeps every screen on one page and switches between them with the URL hash. Use it for a copy that has to run as a single static file.
 
 Where things are, under `design-systems/shift/app/app`:
@@ -74,6 +76,8 @@ Where things are, under `design-systems/shift/app/app`:
 - `_lib`: `store.ts` (state), `data.ts` (choices, validation, CSV reading, sample business), `history.ts` (sample paydays and concerns), `nav.tsx` (links and routing for both builds).
 
 Not settled by the product brief, so assumed in the prototype: how workers give consent to texts, the time of day the check-in goes out, and the wording of the payday text in both languages, which still needs legal and native-speaker review.
+
+To build the one-page copy for sharing (an artifact, or any static host), run `npm run build:share`. It writes `share/dashboard-versions`, which is not committed.
 
 ## The stack
 

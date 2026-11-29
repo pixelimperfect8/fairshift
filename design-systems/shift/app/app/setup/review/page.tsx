@@ -20,10 +20,12 @@ import {
   formatDate,
   industries,
   labelOf,
+  languageLabel,
   paydayText,
   plural,
   schedules,
 } from "../../_lib/data"
+import { useT } from "../../_lib/i18n"
 import { setState, useHydrated, usePrototype } from "../../_lib/store"
 
 const countBy = (values: string[]) => {
@@ -38,6 +40,7 @@ export default function ReviewPage() {
   const state = usePrototype()
   const { profile, workers, live } = state
   const ready = nextStep(state) === "review"
+  const t = useT()
 
   useEffect(() => {
     if (hydrated && !ready) router.replace(stepHref(nextStep(state)))
@@ -55,8 +58,13 @@ export default function ReviewPage() {
     setState((s) => ({ ...s, live: true }))
     toast.add({
       type: "success",
-      title: live ? "Changes saved" : "First check-in scheduled",
-      description: `${plural(workers.length, "text goes", "texts go")} out ${payday}.`,
+      title: live
+        ? t("Changes saved", "Cambios guardados")
+        : t("First check-in scheduled", "Primer check-in programado"),
+      description: t(
+        `${plural(workers.length, "text goes", "texts go")} out ${payday}.`,
+        `${plural(workers.length, "mensaje sale", "mensajes salen")} el ${payday}.`
+      ),
     })
     router.push("/app")
   }
@@ -64,22 +72,36 @@ export default function ReviewPage() {
   return (
     <SetupFrame
       current="review"
-      bright="Review and turn on."
-      dim="Check the details, then schedule your first check-in."
+      bright={t("Review and turn on.", "Revisa y activa.")}
+      dim={t(
+        "Check the details, then schedule your first check-in.",
+        "Revisa los datos y luego programa tu primer check-in."
+      )}
     >
       <div className="grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex flex-col gap-12">
-          <Summary title="Business profile" editHref="/app/setup/business">
-            <Row label="Business" value={profile.name} />
-            <Row label="Industry" value={labelOf(industries, profile.industry)} />
+          <Summary
+            title={t("Business profile", "Perfil del negocio")}
+            editLabel={t("Edit business profile", "Editar el perfil del negocio")}
+            editHref="/app/setup/business"
+          >
+            <Row label={t("Business", "Negocio")} value={profile.name} />
+            <Row label={t("Industry", "Industria")} value={labelOf(industries, profile.industry)} />
             <Row
-              label={profile.locations.length === 1 ? "Location" : "Locations"}
+              label={
+                profile.locations.length === 1
+                  ? t("Location", "Ubicación")
+                  : t("Locations", "Ubicaciones")
+              }
               value={profile.locations.map((l) => l.name).join(", ")}
             />
-            <Row label="Payday schedule" value={labelOf(schedules, profile.schedule)} />
-            <Row label="Next payday" value={payday} />
             <Row
-              label="Concerns go to"
+              label={t("Payday schedule", "Calendario de pago")}
+              value={labelOf(schedules, profile.schedule)}
+            />
+            <Row label={t("Next payday", "Próximo día de pago")} value={payday} />
+            <Row
+              label={t("Concerns go to", "Las inquietudes van a")}
               value={
                 <>
                   {profile.contactName}
@@ -91,25 +113,38 @@ export default function ReviewPage() {
             />
           </Summary>
 
-          <Summary title="Roster" editHref="/app/setup/workers">
-            <Row label="On the roster" value={plural(workers.length, "person", "people")} />
+          <Summary
+            title={t("Roster", "Lista de trabajadores")}
+            editLabel={t("Edit roster", "Editar la lista")}
+            editHref="/app/setup/workers"
+          >
             <Row
-              label="By location"
+              label={t("On the roster", "En la lista")}
+              value={t(
+                plural(workers.length, "person", "people"),
+                plural(workers.length, "persona", "personas")
+              )}
+            />
+            <Row
+              label={t("By location", "Por ubicación")}
               value={byLocation.map(([name, n]) => `${name}: ${n}`).join(", ")}
             />
             <Row
-              label="By language"
-              value={byLanguage.map(([name, n]) => `${name}: ${n}`).join(", ")}
+              label={t("By language", "Por idioma")}
+              value={byLanguage.map(([name, n]) => `${languageLabel(name)}: ${n}`).join(", ")}
             />
           </Summary>
         </div>
 
         <section aria-labelledby="text-preview">
           <h2 id="text-preview" className="type-row">
-            The payday text
+            {t("The payday text", "El mensaje del día de pago")}
           </h2>
           <p className="type-small mt-2 text-muted-foreground">
-            What your crew gets on {payday}, each in their own language.
+            {t(
+              `What your crew gets on ${payday}, each in their own language.`,
+              `Lo que recibe tu cuadrilla el ${payday}, cada quien en su idioma.`
+            )}
           </p>
           <Tabs defaultValue="en" className="mt-5 w-full">
             <TabsList>
@@ -135,15 +170,24 @@ export default function ReviewPage() {
             ))}
           </Tabs>
           <p className="type-small mt-4 text-muted-foreground">
-            Three questions, about a minute. Answering is optional and separate
-            from pay. Anyone can reply STOP to opt out.
+            {t(
+              "Three questions, about a minute. Answering is optional and separate from pay. Anyone can reply STOP to opt out.",
+              "Tres preguntas, más o menos un minuto. Responder es opcional y no tiene que ver con el pago. Cualquiera puede responder STOP para dejar de recibir mensajes."
+            )}
           </p>
         </section>
       </div>
 
-      <StepActions back={{ href: "/app/setup/workers", label: "Back to roster" }}>
+      <StepActions
+        back={{
+          href: "/app/setup/workers",
+          label: t("Back to roster", "Volver a la lista de trabajadores"),
+        }}
+      >
         <Button onClick={schedule}>
-          {live ? "Save and go to dashboard" : "Schedule first check-in"}
+          {live
+            ? t("Save and go to dashboard", "Guardar e ir al panel")
+            : t("Schedule first check-in", "Programar el primer check-in")}
         </Button>
       </StepActions>
     </SetupFrame>
@@ -152,13 +196,16 @@ export default function ReviewPage() {
 
 function Summary({
   title,
+  editLabel,
   editHref,
   children,
 }: {
   title: string
+  editLabel: string
   editHref: string
   children: React.ReactNode
 }) {
+  const t = useT()
   return (
     <section>
       <div className="flex items-center justify-between gap-4">
@@ -167,9 +214,9 @@ function Summary({
           variant="outline"
           nativeButton={false}
           render={<Link href={editHref} />}
-          aria-label={`Edit ${title.toLowerCase()}`}
+          aria-label={editLabel}
         >
-          Edit
+          {t("Edit", "Editar")}
         </Button>
       </div>
       <dl className="mt-4 border-t">{children}</dl>

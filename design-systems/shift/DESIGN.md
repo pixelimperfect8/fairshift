@@ -12,8 +12,10 @@ colors:
   blue-on-dark: "#6f86ff"
   mute: "#5f5f5c"
   mute-dark: "#a3a39f"
-  line: "rgb(10 10 10 / 0.14)"
-  line-dark: "rgb(245 245 242 / 0.16)"
+  line: "rgb(10 10 10 / 0.09)"
+  line-dark: "rgb(245 245 242 / 0.12)"
+  field-line: "rgb(10 10 10 / 0.12)"
+  field: "#ffffff"
   success: "#0c7a50"
   warning: "#8a5200"
   danger: "#c8261b"
@@ -59,7 +61,7 @@ Two neutrals carry everything and alternate by section: warm white paper (`#f5f5
 
 Blue (`#2340ff`) is the single accent. It is used for the primary button, the employee's reply bubble, the lit part of a line drawing, and focus. On black, accent words and lines use the lighter `#6f86ff`, because `#2340ff` is too dim there.
 
-Secondary text is ink at reduced strength (`#5f5f5c` on paper, `#a3a39f` on ink). Hairlines are ink at 14% on paper and paper at 16% on ink.
+Secondary text is ink at reduced strength (`#5f5f5c` on paper, `#a3a39f` on ink). Hairlines are soft: ink at 9% on paper and paper at 12% on ink. Text fields (inputs, text areas, selects) are white with a 12% ink edge and a 1px contact shadow, never a grey fill, so they read as calm, open space to type into.
 
 Status colours exist for product screens only: green for fixed, amber for an open flag, red for urgent. They never appear on marketing surfaces.
 
@@ -75,7 +77,7 @@ Every section has the same padding above and below (`clamp(5rem, 9.5vw, 9rem)`) 
 
 ## Elevation
 
-Flat. Depth comes from black against white, not from shadows. Menus, toasts and dialogs take one soft shadow so they separate from the page. Cards and panels take none, and there are no card borders.
+Flat. Depth comes from black against white, not from shadows. Menus, toasts and dialogs take one soft shadow so they separate from the page. Cards and panels take none, and there are no card borders. Text fields take only a 1px contact shadow under their soft edge.
 
 ## Shapes
 

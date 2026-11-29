@@ -32,10 +32,12 @@ import { toast } from "@/components/ui/toast"
 
 import {
   formatPhone,
+  languageLabel,
   languages,
   validateWorker,
   type WorkerDraft,
 } from "../_lib/data"
+import { useT } from "../_lib/i18n"
 import { newId, setState, usePrototype, type Worker } from "../_lib/store"
 
 /** Add one person by hand, or edit a row. `worker` null means a new person. */
@@ -69,6 +71,7 @@ function WorkerForm({
   const { profile, workers } = usePrototype()
   const locations = profile.locations
   const formRef = useRef<HTMLFormElement>(null)
+  const t = useT()
   const [tried, setTried] = useState(worker !== null) // an existing row shows what it needs straight away
   const [draft, setDraft] = useState<WorkerDraft>(() => ({
     name: worker?.name ?? "",
@@ -83,7 +86,8 @@ function WorkerForm({
   const errors = tried ? check(draft) : {}
   const set = (patch: Partial<WorkerDraft>) => setDraft((d) => ({ ...d, ...patch }))
 
-  const languageItems = languages.map((l) => ({ value: l, label: l }))
+  // the stored value stays the English name; the label follows the interface
+  const languageItems = languages.map((l) => ({ value: l, label: languageLabel(l) }))
   const locationItems = locations.map((l) => ({ value: l.name, label: l.name }))
 
   const submit = (e: React.FormEvent) => {
@@ -113,7 +117,12 @@ function WorkerForm({
     }))
     toast.add({
       type: "success",
-      title: worker ? `${saved.name} updated` : `${saved.name} added to the roster`,
+      title: worker
+        ? t(`${saved.name} updated`, `${saved.name}: datos actualizados`)
+        : t(
+            `${saved.name} added to the roster`,
+            `${saved.name} se agregó a la lista de trabajadores`
+          ),
     })
     onClose()
   }
@@ -127,17 +136,27 @@ function WorkerForm({
   return (
     <form ref={formRef} onSubmit={submit} noValidate className="contents">
       <DialogHeader>
-        <DialogTitle>{worker ? "Edit details" : "Add a person"}</DialogTitle>
+        <DialogTitle>
+          {worker
+            ? t("Edit details", "Editar datos")
+            : t("Add a person", "Agregar una persona")}
+        </DialogTitle>
         <DialogDescription>
           {worker
-            ? "Changes apply from the next check-in."
-            : "They get the next payday check-in by text. Answering is always optional."}
+            ? t(
+                "Changes apply from the next check-in.",
+                "Los cambios aplican desde el próximo check-in."
+              )
+            : t(
+                "They get the next payday check-in by text. Answering is always optional.",
+                "Recibirá el próximo check-in del día de pago por mensaje de texto. Responder siempre es opcional."
+              )}
         </DialogDescription>
       </DialogHeader>
 
       <FieldGroup className="gap-5">
         <Field data-invalid={!!errors.name}>
-          <FieldLabel htmlFor="w-name">Name</FieldLabel>
+          <FieldLabel htmlFor="w-name">{t("Name", "Nombre")}</FieldLabel>
           <Input
             {...describe("w-name", errors.name)}
             value={draft.name}
@@ -148,7 +167,7 @@ function WorkerForm({
         </Field>
 
         <Field data-invalid={!!errors.mobile}>
-          <FieldLabel htmlFor="w-mobile">Mobile</FieldLabel>
+          <FieldLabel htmlFor="w-mobile">{t("Mobile", "Celular")}</FieldLabel>
           <Input
             {...describe("w-mobile", errors.mobile)}
             type="tel"
@@ -163,14 +182,14 @@ function WorkerForm({
 
         <div className="grid gap-5 sm:grid-cols-2">
           <Field data-invalid={!!errors.language}>
-            <FieldLabel htmlFor="w-language">Language</FieldLabel>
+            <FieldLabel htmlFor="w-language">{t("Language", "Idioma")}</FieldLabel>
             <Select
               items={languageItems}
               value={languages.includes(draft.language) ? draft.language : null}
               onValueChange={(v) => set({ language: (v as string) ?? "" })}
             >
               <SelectTrigger {...describe("w-language", errors.language)} className="w-full">
-                <SelectValue placeholder="Choose a language" />
+                <SelectValue placeholder={t("Choose a language", "Elige un idioma")} />
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
@@ -188,14 +207,14 @@ function WorkerForm({
           </Field>
 
           <Field data-invalid={!!errors.location}>
-            <FieldLabel htmlFor="w-location">Location</FieldLabel>
+            <FieldLabel htmlFor="w-location">{t("Location", "Ubicación")}</FieldLabel>
             <Select
               items={locationItems}
               value={locations.some((l) => l.name === draft.location) ? draft.location : null}
               onValueChange={(v) => set({ location: (v as string) ?? "" })}
             >
               <SelectTrigger {...describe("w-location", errors.location)} className="w-full">
-                <SelectValue placeholder="Choose a location" />
+                <SelectValue placeholder={t("Choose a location", "Elige una ubicación")} />
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
@@ -215,8 +234,10 @@ function WorkerForm({
 
         <Field>
           <FieldLabel htmlFor="w-manager">
-            Manager
-            <span className="font-normal text-muted-foreground">(optional)</span>
+            {t("Manager", "Encargado")}
+            <span className="font-normal text-muted-foreground">
+              {t("(optional)", "(opcional)")}
+            </span>
           </FieldLabel>
           <Input
             id="w-manager"
@@ -225,14 +246,23 @@ function WorkerForm({
             autoComplete="off"
           />
           <FieldDescription>
-            The crew lead or supervisor this person reports to.
+            {t(
+              "The crew lead or supervisor this person reports to.",
+              "El jefe de cuadrilla o supervisor a quien reporta esta persona."
+            )}
           </FieldDescription>
         </Field>
       </FieldGroup>
 
       <DialogFooter>
-        <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
-        <Button type="submit">{worker ? "Save changes" : "Add to roster"}</Button>
+        <DialogClose render={<Button type="button" variant="outline" />}>
+          {t("Cancel", "Cancelar")}
+        </DialogClose>
+        <Button type="submit">
+          {worker
+            ? t("Save changes", "Guardar cambios")
+            : t("Add to roster", "Agregar a la lista")}
+        </Button>
       </DialogFooter>
     </form>
   )

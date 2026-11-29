@@ -8,12 +8,36 @@ import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/toast"
 
 import { workerIssue } from "../_lib/data"
-import { resetState, useHydrated, usePrototype, type State } from "../_lib/store"
+import { setLang, useLang, useT } from "../_lib/i18n"
+import { PeopleSearch } from "./people-search"
+import { PrototypeMark, PrototypeTip } from "./prototype-hint"
+import { HugeiconsIcon } from "@hugeicons/react"
+import {
+  ArrowDown01Icon,
+  MoreHorizontalIcon,
+  RefreshIcon,
+  Store01Icon,
+  UserGroupIcon,
+} from "@hugeicons/core-free-icons"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import {
+  resetState,
+  useHydrated,
+  usePrototype,
+  type State,
+} from "../_lib/store"
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const hydrated = useHydrated()
-  const { profile, profileSaved } = usePrototype()
+  const state = usePrototype()
+  const { profile, profileSaved } = state
+  const t = useT()
 
   return (
     <div className="fs-app flex flex-col">
@@ -25,31 +49,51 @@ export function Shell({ children }: { children: React.ReactNode }) {
           >
             FairShift
           </Link>
-          <div className="flex min-w-0 items-center gap-2">
-            {hydrated && profileSaved && (
-              <span className="type-small hidden truncate text-muted-foreground sm:block">
-                {profile.name}
-              </span>
-            )}
-            <Button
-              variant="ghost"
-              onClick={() => {
-                resetState()
-                router.push("/app")
-                toast.add({ title: "Prototype cleared. You are back at the first visit." })
-              }}
+          <div className="flex min-w-0 items-center gap-1 sm:gap-2">
+            {hydrated && state.live && <PeopleSearch state={state} />}
+            {hydrated && profileSaved && <BusinessMenu name={profile.name} />}
+            <LanguageSwitch />
+            <PrototypeTip
+              text={t(
+                "Start over is for this prototype only. It clears the sample data and won't be part of the final product.",
+                "Empezar de nuevo es solo para este prototipo. Borra los datos de muestra y no estará en el producto final."
+              )}
             >
-              Start over
-            </Button>
+              <Button
+                variant="ghost"
+                className="max-sm:size-9 max-sm:px-0"
+                onClick={() => {
+                  resetState()
+                  router.push("/app")
+                  toast.add({
+                    title: t(
+                      "Prototype cleared. You are back at the first visit.",
+                      "Prototipo borrado. Volviste a la primera visita."
+                    ),
+                  })
+                }}
+              >
+                <span className="max-sm:hidden">
+                  <PrototypeMark />
+                </span>
+                {/* on a phone: a reset mark, with the label kept for screen readers */}
+                <HugeiconsIcon icon={RefreshIcon} strokeWidth={2} aria-hidden className="size-4 sm:hidden" />
+                <span className="max-sm:sr-only">
+                  {t("Start over", "Empezar de nuevo")}
+                </span>
+              </Button>
+            </PrototypeTip>
           </div>
         </div>
       </header>
       {/* nothing that depends on stored state paints until it has been read */}
       <div className={cn("flex-1", !hydrated && "invisible")}>{children}</div>
       <footer className="border-t">
-        <p className="fs-wrap type-small py-6 text-muted-foreground">
-          Prototype with sample data. Nothing here is sent to anyone, and what
-          you enter stays in this browser.
+        <p className="fs-wrap py-6 type-small text-muted-foreground">
+          {t(
+            "Prototype with sample data. Nothing here is sent to anyone, and what you enter stays in this browser.",
+            "Prototipo con datos de muestra. Nada se envía a nadie, y lo que escribes se queda en este navegador."
+          )}
         </p>
       </footer>
     </div>
@@ -60,10 +104,25 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
 export type StepKey = "business" | "workers" | "review"
 
-const steps: { key: StepKey; label: string; href: string }[] = [
-  { key: "business", label: "Business profile", href: "/app/setup/business" },
-  { key: "workers", label: "Add workers", href: "/app/setup/workers" },
-  { key: "review", label: "Review and turn on", href: "/app/setup/review" },
+const steps: { key: StepKey; label: string; es: string; href: string }[] = [
+  {
+    key: "business",
+    label: "Business profile",
+    es: "Perfil del negocio",
+    href: "/app/setup/business",
+  },
+  {
+    key: "workers",
+    label: "Add workers",
+    es: "Agregar trabajadores",
+    href: "/app/setup/workers",
+  },
+  {
+    key: "review",
+    label: "Review and turn on",
+    es: "Revisar y activar",
+    href: "/app/setup/review",
+  },
 ]
 
 export function rosterReady(s: State) {
@@ -89,11 +148,12 @@ export const stepHref = (key: StepKey) => steps.find((s) => s.key === key)!.href
  */
 function SetupProgress({ current }: { current: StepKey }) {
   const state = usePrototype()
+  const t = useT()
   const currentIndex = steps.findIndex((s) => s.key === current)
   const reachable = steps.findIndex((s) => s.key === nextStep(state))
 
   return (
-    <nav aria-label="Setup progress">
+    <nav aria-label={t("Setup progress", "Progreso de la configuración")}>
       <ol className="grid grid-cols-3 gap-2 sm:gap-3">
         {steps.map((step, i) => {
           const filled = i <= currentIndex
@@ -102,12 +162,12 @@ function SetupProgress({ current }: { current: StepKey }) {
           const label = (
             <span
               className={cn(
-                "type-label block pt-3",
+                "block pt-3 type-label",
                 isCurrent ? "text-foreground" : "text-muted-foreground",
                 !isCurrent && "max-sm:sr-only"
               )}
             >
-              {step.label}
+              {t(step.label, step.es)}
             </span>
           )
           return (
@@ -133,8 +193,11 @@ function SetupProgress({ current }: { current: StepKey }) {
           )
         })}
       </ol>
-      <p className="type-small pt-3 text-muted-foreground sm:hidden">
-        Step {currentIndex + 1} of {steps.length}
+      <p className="pt-3 type-small text-muted-foreground sm:hidden">
+        {t(
+          `Step ${currentIndex + 1} of ${steps.length}`,
+          `Paso ${currentIndex + 1} de ${steps.length}`
+        )}
       </p>
     </nav>
   )
@@ -157,7 +220,7 @@ export function SetupFrame({
       <div className="fs-band">
         <div className="fs-wrap pt-8 pb-10 sm:pt-10 sm:pb-12">
           <SetupProgress current={current} />
-          <h1 className="type-step mt-8 max-w-[44rem] sm:mt-10">
+          <h1 className="mt-8 max-w-[44rem] type-step sm:mt-10">
             {bright} <span className="dim">{dim}</span>
           </h1>
         </div>
@@ -181,9 +244,10 @@ export function StepActions({
   children?: React.ReactNode
   note?: React.ReactNode
 }) {
+  const t = useT()
   const backLabel = back && (
     <>
-      <span className="sm:hidden">Back</span>
+      <span className="sm:hidden">{t("Back", "Atrás")}</span>
       <span className="max-sm:hidden">{back.label}</span>
     </>
   )
@@ -225,5 +289,99 @@ export function StepActions({
         </div>
       </div>
     </>
+  )
+}
+
+// ---- language ----------------------------------------------------------------
+
+/**
+ * English or Spanish for the whole prototype: two squared segments in the
+ * header. It changes every screen, the dates and the record; what a worker
+ * wrote always stays as they sent it, with the translation underneath.
+ */
+function LanguageSwitch() {
+  const lang = useLang()
+  const options = [
+    { value: "en", label: "EN", name: "English" },
+    { value: "es", label: "ES", name: "Español" },
+  ] as const
+  return (
+    <div
+      role="radiogroup"
+      aria-label={lang === "es" ? "Idioma" : "Language"}
+      className="flex h-11 items-stretch rounded-lg bg-foreground/[0.06] p-0.5 max-sm:h-9"
+    >
+      {options.map((o) => {
+        const on = lang === o.value
+        return (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            aria-label={o.name}
+            lang={o.value}
+            onClick={() => setLang(o.value)}
+            className={cn(
+              "min-w-10 rounded-md px-2.5 type-small font-medium transition-colors",
+              on
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            {o.label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+// ---- the business menu ------------------------------------------------------------
+
+/**
+ * The business name in the header, as a menu: editing the roster and the
+ * business profile live here rather than on the dashboard. On a phone the
+ * name gives way to a "more" mark to save room.
+ */
+function BusinessMenu({ name }: { name: string }) {
+  const t = useT()
+  const router = useRouter()
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="ghost"
+            className="max-w-60 gap-1.5 border-foreground/[0.13] px-3 hover:border-foreground/20 max-sm:size-9 max-sm:px-0"
+          />
+        }
+        aria-label={t(`${name}, business menu`, `${name}, menú del negocio`)}
+      >
+        <span className="truncate max-sm:sr-only">{name}</span>
+        <HugeiconsIcon
+          icon={ArrowDown01Icon}
+          strokeWidth={2}
+          aria-hidden
+          className="size-4 opacity-60 max-sm:hidden"
+        />
+        <HugeiconsIcon
+          icon={MoreHorizontalIcon}
+          strokeWidth={2}
+          aria-hidden
+          className="size-5 sm:hidden"
+        />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-auto min-w-56">
+        <DropdownMenuItem onClick={() => router.push("/app/setup/workers")}>
+          <HugeiconsIcon icon={UserGroupIcon} strokeWidth={1.75} aria-hidden />
+          {t("Edit roster", "Editar la lista")}
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => router.push("/app/setup/business")}>
+          <HugeiconsIcon icon={Store01Icon} strokeWidth={1.75} aria-hidden />
+          {t("Edit business profile", "Editar el perfil del negocio")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

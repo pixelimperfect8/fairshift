@@ -35,7 +35,14 @@ export type State = {
   live: boolean
   /** the sample concern on the set-up dashboard has been marked addressed */
   sampleAddressed: boolean
+  /**
+   * Concerns marked addressed in dashboard versions B and C, each with its own
+   * note, the date (yyyy-mm-dd) and the time of day it was saved.
+   */
+  addressed?: Record<string, AddressedNote>
 }
+
+export type AddressedNote = { note: string; on: string; at: string }
 
 const KEY = "fairshift-onboarding-prototype-v1"
 

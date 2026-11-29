@@ -51,6 +51,7 @@ import { SetupFrame, StepActions } from "../../_components/shell"
 import { WorkerDialog } from "../../_components/worker-dialog"
 import {
   guessMapping,
+  languageLabel,
   parseCsv,
   plural,
   rosterFields,
@@ -61,6 +62,7 @@ import {
   type Mapping,
   type Sheet,
 } from "../../_lib/data"
+import { useLang, useT } from "../../_lib/i18n"
 import {
   newId,
   setState,
@@ -79,6 +81,9 @@ export default function WorkersPage() {
   const state = usePrototype()
   const { profile, workers, profileSaved } = state
   const locations = profile.locations
+  const t = useT()
+  // the issue labels are text in the current language: recompute when it changes
+  const lang = useLang()
 
   const [view, setViewRaw] = useState<View>(null)
   // each view is its own screen: start it from the top
@@ -88,7 +93,7 @@ export default function WorkersPage() {
   }
   const [sheet, setSheet] = useState<Sheet | null>(null)
   const [mapping, setMapping] = useState<Mapping | null>(null)
-  const [fileError, setFileError] = useState("")
+  const [fileError, setFileError] = useState<"" | "empty" | "type">("")
   const [mapTried, setMapTried] = useState(false)
   const [editing, setEditing] = useState<Worker | "new" | null>(null)
   const [removing, setRemoving] = useState<Worker | null>(null)
@@ -107,9 +112,7 @@ export default function WorkersPage() {
   const openSheet = (fileName: string, text: string) => {
     const { headers, rows } = parseCsv(text)
     if (!headers.length || !rows.length) {
-      setFileError(
-        "This file has no rows to read. Check that the first row holds the column names and the rows below hold your workers, then choose it again."
-      )
+      setFileError("empty")
       return
     }
     setFileError("")
@@ -122,9 +125,7 @@ export default function WorkersPage() {
   const onFile = (file: File | undefined) => {
     if (!file) return
     if (!/\.csv$/i.test(file.name)) {
-      setFileError(
-        "FairShift reads CSV files. In Excel or Google Sheets, choose Download or Save as, pick CSV, then choose that file here."
-      )
+      setFileError("type")
       return
     }
     file.text().then((text) => openSheet(file.name, text))
@@ -138,7 +139,8 @@ export default function WorkersPage() {
     const rows = rowsToWorkers(sheet, mapping, locations, () => `row-${n++}`)
     const everyone = [...workers, ...rows]
     return rows.map((w) => ({ ...w, issue: workerIssue(w, everyone, locations) }))
-  }, [sheet, mapping, locations, workers])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sheet, mapping, locations, workers, lang])
   const previewIssues = preview.filter((r) => r.issue).length
 
   const importRows = () => {
@@ -158,9 +160,15 @@ export default function WorkersPage() {
     }))
     toast.add({
       type: "success",
-      title: `${plural(preview.length, "person", "people")} added to the roster`,
+      title: t(
+        `${plural(preview.length, "person", "people")} added to the roster`,
+        `${plural(preview.length, "persona agregada", "personas agregadas")} a la lista de trabajadores`
+      ),
       description: previewIssues
-        ? `${plural(previewIssues, "row needs", "rows need")} attention before the first check-in.`
+        ? t(
+            `${plural(previewIssues, "row needs", "rows need")} attention before the first check-in.`,
+            `${plural(previewIssues, "fila necesita", "filas necesitan")} atención antes del primer check-in.`
+          )
         : undefined,
     })
     setSheet(null)
@@ -172,13 +180,14 @@ export default function WorkersPage() {
 
   const withIssues = useMemo(
     () => workers.map((w) => ({ ...w, issue: workerIssue(w, workers, locations) })),
-    [workers, locations]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [workers, locations, lang]
   )
   const issueCount = withIssues.filter((w) => w.issue).length
   const q = query.trim().toLowerCase()
   const shown = q
     ? withIssues.filter((w) =>
-        [w.name, w.mobile, w.language, w.location, w.manager]
+        [w.name, w.mobile, w.language, languageLabel(w.language), w.location, w.manager]
           .join(" ")
           .toLowerCase()
           .includes(q)
@@ -198,17 +207,21 @@ export default function WorkersPage() {
   return (
     <SetupFrame
       current="workers"
-      bright="Add your workers."
-      dim="Upload a spreadsheet, or add one person at a time."
+      bright={t("Add your workers.", "Agrega a tus trabajadores.")}
+      dim={t(
+        "Upload a spreadsheet, or add one person at a time.",
+        "Sube una hoja de cálculo o agrega una persona a la vez."
+      )}
     >
       {screen === "upload" && (
         <div className="max-w-[44rem]">
           <div className="rounded-xl bg-card p-6 sm:p-8">
-            <h2 className="type-row">Upload a spreadsheet</h2>
+            <h2 className="type-row">{t("Upload a spreadsheet", "Sube una hoja de cálculo")}</h2>
             <p className="type-body mt-2 max-w-[34rem] text-muted-foreground">
-              A CSV file with one row per person. It needs a name and a mobile
-              number. Language, location and manager help, and you can add them
-              later.
+              {t(
+                "A CSV file with one row per person. It needs a name and a mobile number. Language, location and manager help, and you can add them later.",
+                "Un archivo CSV con una fila por persona. Necesita un nombre y un número de celular. El idioma, la ubicación y el encargado ayudan, y puedes agregarlos después."
+              )}
             </p>
             <input
               ref={fileRef}
@@ -225,50 +238,66 @@ export default function WorkersPage() {
             <div className="mt-6 flex flex-wrap gap-3">
               <Button onClick={() => fileRef.current?.click()}>
                 <HugeiconsIcon icon={Upload04Icon} strokeWidth={2} data-icon="inline-start" />
-                Choose a file
+                {t("Choose a file", "Elegir un archivo")}
               </Button>
               <Button
                 variant="outline"
                 onClick={() => openSheet(sampleFileName, sampleCsv)}
               >
-                Use the sample file
+                {t("Use the sample file", "Usar el archivo de muestra")}
               </Button>
             </div>
             {fileError && (
               <p role="alert" className="type-small mt-4 max-w-[34rem] text-destructive">
-                {fileError}
+                {fileError === "empty"
+                  ? t(
+                      "This file has no rows to read. Check that the first row holds the column names and the rows below hold your workers, then choose it again.",
+                      "Este archivo no tiene filas para leer. Revisa que la primera fila tenga los nombres de las columnas y las filas de abajo tengan a tus trabajadores, y vuelve a elegirlo."
+                    )
+                  : t(
+                      "FairShift reads CSV files. In Excel or Google Sheets, choose Download or Save as, pick CSV, then choose that file here.",
+                      "FairShift lee archivos CSV. En Excel o Google Sheets, elige Descargar o Guardar como, selecciona CSV y luego elige ese archivo aquí."
+                    )}
               </p>
             )}
           </div>
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-4 rounded-xl bg-card p-6 sm:p-8">
             <div>
-              <h2 className="type-row">Add one person</h2>
+              <h2 className="type-row">{t("Add one person", "Agrega una persona")}</h2>
               <p className="type-body mt-2 text-muted-foreground">
-                Good for a small crew, or someone who started this week.
+                {t(
+                  "Good for a small crew, or someone who started this week.",
+                  "Sirve para una cuadrilla pequeña o para alguien que empezó esta semana."
+                )}
               </p>
             </div>
             <Button variant="secondary" onClick={() => setEditing("new")}>
               <HugeiconsIcon icon={UserAdd01Icon} strokeWidth={2} data-icon="inline-start" />
-              Add a person
+              {t("Add a person", "Agregar una persona")}
             </Button>
           </div>
 
           <p className="type-small mt-6 max-w-[38rem] text-muted-foreground">
-            Add hourly employees on your payroll. Check-ins are optional for
-            every one of them.
+            {t(
+              "Add hourly employees on your payroll. Check-ins are optional for every one of them.",
+              "Agrega a los empleados por hora de tu nómina. Los check-ins son opcionales para todos ellos."
+            )}
           </p>
 
           <StepActions
             back={
               workers.length
                 ? undefined
-                : { href: "/app/setup/business", label: "Back to business profile" }
+                : {
+                    href: "/app/setup/business",
+                    label: t("Back to business profile", "Volver al perfil del negocio"),
+                  }
             }
           >
             {workers.length > 0 && (
               <Button variant="outline" onClick={() => setView(null)}>
-                Back to the roster
+                {t("Back to the roster", "Volver a la lista de trabajadores")}
               </Button>
             )}
           </StepActions>
@@ -277,10 +306,12 @@ export default function WorkersPage() {
 
       {screen === "map" && sheet && mapping && (
         <div className="max-w-[44rem]">
-          <h2 className="type-row">Match your columns</h2>
+          <h2 className="type-row">{t("Match your columns", "Empareja tus columnas")}</h2>
           <p className="type-body mt-2 text-muted-foreground">
-            {sheet.fileName} has {plural(sheet.rows.length, "row", "rows")}. Tell
-            us which column holds each detail. We matched the ones we could.
+            {t(
+              `${sheet.fileName} has ${plural(sheet.rows.length, "row", "rows")}. Tell us which column holds each detail. We matched the ones we could.`,
+              `${sheet.fileName} tiene ${plural(sheet.rows.length, "fila", "filas")}. Dinos qué columna tiene cada dato. Emparejamos las que pudimos.`
+            )}
           </p>
 
           <div className="mt-8 border-t">
@@ -293,7 +324,10 @@ export default function WorkersPage() {
                 : ""
               const error =
                 mapTried && f.required && !column
-                  ? `Choose the column that holds each person's ${f.label.toLowerCase()}. The check-in can't go out without it.`
+                  ? t(
+                      `Choose the column that holds each person's ${f.label.toLowerCase()}. The check-in can't go out without it.`,
+                      `Elige la columna que tiene el ${f.label.toLowerCase()} de cada persona. El check-in no puede salir sin ese dato.`
+                    )
                   : ""
               return (
                 <div
@@ -303,12 +337,15 @@ export default function WorkersPage() {
                   <label htmlFor={`map-${f.key}`} className="type-label">
                     {f.label}
                     {!f.required && (
-                      <span className="font-normal text-muted-foreground"> (optional)</span>
+                      <span className="font-normal text-muted-foreground">
+                        {" "}
+                        {t("(optional)", "(opcional)")}
+                      </span>
                     )}
                   </label>
                   <Select
                     items={[
-                      { value: NONE, label: "Not in this file" },
+                      { value: NONE, label: t("Not in this file", "No está en este archivo") },
                       ...sheet.headers.map((h) => ({ value: h, label: h })),
                     ]}
                     value={column || NONE}
@@ -326,7 +363,9 @@ export default function WorkersPage() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectGroup>
-                        <SelectItem value={NONE}>Not in this file</SelectItem>
+                        <SelectItem value={NONE}>
+                          {t("Not in this file", "No está en este archivo")}
+                        </SelectItem>
                         {sheet.headers.map((h) => (
                           <SelectItem key={h} value={h}>
                             {h}
@@ -336,7 +375,11 @@ export default function WorkersPage() {
                     </SelectContent>
                   </Select>
                   <p className="type-small truncate text-muted-foreground">
-                    {sample ? `First value: ${sample}` : column ? "No values in this column" : ""}
+                    {sample
+                      ? t(`First value: ${sample}`, `Primer valor: ${sample}`)
+                      : column
+                        ? t("No values in this column", "No hay valores en esta columna")
+                        : ""}
                   </p>
                   {error && (
                     <p
@@ -354,7 +397,7 @@ export default function WorkersPage() {
 
           <StepActions
             back={{
-              label: "Choose a different file",
+              label: t("Choose a different file", "Elegir otro archivo"),
               onClick: () => {
                 setSheet(null)
                 setView("upload")
@@ -367,7 +410,7 @@ export default function WorkersPage() {
                 if (mapping.name && mapping.mobile) setView("preview")
               }}
             >
-              Preview rows
+              {t("Preview rows", "Ver las filas")}
             </Button>
           </StepActions>
         </div>
@@ -375,20 +418,31 @@ export default function WorkersPage() {
 
       {screen === "preview" && sheet && (
         <div>
-          <h2 className="type-row">Check the rows</h2>
+          <h2 className="type-row">{t("Check the rows", "Revisa las filas")}</h2>
           <p className="type-body mt-2 max-w-[40rem] text-muted-foreground">
             {previewIssues
-              ? `${plural(preview.length - previewIssues, "row is", "rows are")} ready. ${plural(previewIssues, "needs", "need")} attention. You can add everyone now and finish those on the roster.`
-              : `All ${preview.length} rows are ready.`}
+              ? t(
+                  `${plural(preview.length - previewIssues, "row is", "rows are")} ready. ${plural(previewIssues, "needs", "need")} attention. You can add everyone now and finish those on the roster.`,
+                  `${plural(preview.length - previewIssues, "fila está lista", "filas están listas")}. ${plural(previewIssues, "necesita", "necesitan")} atención. Puedes agregar a todos ahora y completar esas en la lista de trabajadores.`
+                )
+              : t(
+                  `All ${preview.length} rows are ready.`,
+                  `Las ${preview.length} filas están listas.`
+                )}
           </p>
 
           <div className="mt-8">
             <RosterRows rows={preview} />
           </div>
 
-          <StepActions back={{ label: "Change columns", onClick: () => setView("map") }}>
+          <StepActions
+            back={{ label: t("Change columns", "Cambiar columnas"), onClick: () => setView("map") }}
+          >
             <Button onClick={importRows}>
-              Add {plural(preview.length, "person", "people")} to the roster
+              {t(
+                `Add ${plural(preview.length, "person", "people")} to the roster`,
+                `Agregar ${plural(preview.length, "persona", "personas")} a la lista de trabajadores`
+              )}
             </Button>
           </StepActions>
         </div>
@@ -399,23 +453,28 @@ export default function WorkersPage() {
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <h2 className="type-row">
-                {plural(workers.length, "person", "people")} on the roster
+                {t(
+                  `${plural(workers.length, "person", "people")} on the roster`,
+                  `${plural(workers.length, "persona", "personas")} en la lista de trabajadores`
+                )}
               </h2>
               {issueCount > 0 && (
                 <p className="type-small mt-1 text-warning">
-                  {plural(issueCount, "row needs", "rows need")} attention before
-                  the first check-in.
+                  {t(
+                    `${plural(issueCount, "row needs", "rows need")} attention before the first check-in.`,
+                    `${plural(issueCount, "fila necesita", "filas necesitan")} atención antes del primer check-in.`
+                  )}
                 </p>
               )}
             </div>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" onClick={() => setEditing("new")}>
                 <HugeiconsIcon icon={UserAdd01Icon} strokeWidth={2} data-icon="inline-start" />
-                Add a person
+                {t("Add a person", "Agregar una persona")}
               </Button>
               <Button variant="outline" onClick={() => setView("upload")}>
                 <HugeiconsIcon icon={Upload04Icon} strokeWidth={2} data-icon="inline-start" />
-                Upload more
+                {t("Upload more", "Subir más")}
               </Button>
             </div>
           </div>
@@ -423,8 +482,11 @@ export default function WorkersPage() {
           <InputGroup className="mt-6 max-w-sm">
             <InputGroupInput
               type="search"
-              aria-label="Search the roster"
-              placeholder="Search by name, number, location or manager"
+              aria-label={t("Search the roster", "Buscar en la lista de trabajadores")}
+              placeholder={t(
+                "Search by name, number, location or manager",
+                "Busca por nombre, número, ubicación o encargado"
+              )}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -438,34 +500,49 @@ export default function WorkersPage() {
               <RosterRows rows={shown} onEdit={setEditing} onRemove={setRemoving} />
             ) : (
               <div className="border-y py-10">
-                <p className="type-body">No one matches &ldquo;{query.trim()}&rdquo;.</p>
+                <p className="type-body">
+                  {t("No one matches", "Nadie coincide con")} &ldquo;{query.trim()}&rdquo;.
+                </p>
                 <p className="type-small mt-1 text-muted-foreground">
-                  Check the spelling, or clear the search to see everyone.
+                  {t(
+                    "Check the spelling, or clear the search to see everyone.",
+                    "Revisa la ortografía o borra la búsqueda para ver a todos."
+                  )}
                 </p>
                 <Button variant="outline" className="mt-4" onClick={() => setQuery("")}>
-                  Clear search
+                  {t("Clear search", "Borrar búsqueda")}
                 </Button>
               </div>
             )}
           </div>
 
           <StepActions
-            back={{ href: "/app/setup/business", label: "Back to business profile" }}
+            back={{
+              href: "/app/setup/business",
+              label: t("Back to business profile", "Volver al perfil del negocio"),
+            }}
             note={
               blocked && issueCount > 0 ? (
                 <Alert>
                   <AlertTitle>
-                    {plural(issueCount, "person needs", "people need")} attention first
+                    {t(
+                      `${plural(issueCount, "person needs", "people need")} attention first`,
+                      `Primero, ${plural(issueCount, "persona necesita", "personas necesitan")} atención`
+                    )}
                   </AlertTitle>
                   <AlertDescription>
-                    Edit each row marked above to complete it, or remove the
-                    person. Then continue.
+                    {t(
+                      "Edit each row marked above to complete it, or remove the person. Then continue.",
+                      "Edita cada fila marcada arriba para completarla o quita a la persona. Luego continúa."
+                    )}
                   </AlertDescription>
                 </Alert>
               ) : undefined
             }
           >
-            <Button onClick={continueToReview}>Continue to review</Button>
+            <Button onClick={continueToReview}>
+              {t("Continue to review", "Continuar a la revisión")}
+            </Button>
           </StepActions>
         </div>
       )}
@@ -483,15 +560,22 @@ export default function WorkersPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Remove {removing?.name || "this person"} from the roster?
+              {t(
+                `Remove ${removing?.name || "this person"} from the roster?`,
+                `¿Quitar a ${removing?.name || "esta persona"} de la lista de trabajadores?`
+              )}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              They will not get payday check-ins. You can add them again at any
-              time.
+              {t(
+                "They will not get payday check-ins. You can add them again at any time.",
+                "No recibirá check-ins el día de pago. Puedes volver a agregarla cuando quieras."
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep on roster</AlertDialogCancel>
+            <AlertDialogCancel>
+              {t("Keep on roster", "Dejar en la lista")}
+            </AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={() => {
@@ -502,10 +586,15 @@ export default function WorkersPage() {
                   workers: s.workers.filter((w) => w.id !== gone.id),
                 }))
                 setRemoving(null)
-                toast.add({ title: `${gone.name || "Row"} removed from the roster` })
+                toast.add({
+                  title: t(
+                    `${gone.name || "Row"} removed from the roster`,
+                    `${gone.name || "Fila"} quitada de la lista de trabajadores`
+                  ),
+                })
               }}
             >
-              Remove from roster
+              {t("Remove from roster", "Quitar de la lista")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -526,11 +615,12 @@ function RosterRows({
   onEdit?: (w: Worker) => void
   onRemove?: (w: Worker) => void
 }) {
+  const t = useT()
   const status = (r: Row) =>
     r.issue ? (
       <Badge variant="warning">{r.issue}</Badge>
     ) : (
-      <span className="text-muted-foreground">Ready</span>
+      <span className="text-muted-foreground">{t("Ready", "Lista")}</span>
     )
   const actions = (r: Row) =>
     onEdit &&
@@ -539,7 +629,7 @@ function RosterRows({
         <Button
           variant="ghost"
           size="icon"
-          aria-label={`Edit ${r.name || "this row"}`}
+          aria-label={t(`Edit ${r.name || "this row"}`, `Editar ${r.name || "esta fila"}`)}
           onClick={() => onEdit(r)}
         >
           <HugeiconsIcon icon={PencilEdit02Icon} strokeWidth={2} />
@@ -547,14 +637,14 @@ function RosterRows({
         <Button
           variant="ghost"
           size="icon"
-          aria-label={`Remove ${r.name || "this row"}`}
+          aria-label={t(`Remove ${r.name || "this row"}`, `Quitar ${r.name || "esta fila"}`)}
           onClick={() => onRemove(r)}
         >
           <HugeiconsIcon icon={Delete02Icon} strokeWidth={2} />
         </Button>
       </div>
     )
-  const dash = <span className="text-muted-foreground">Not given</span>
+  const dash = <span className="text-muted-foreground">{t("Not given", "Sin dato")}</span>
 
   return (
     <>
@@ -562,13 +652,15 @@ function RosterRows({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Mobile</TableHead>
-              <TableHead>Language</TableHead>
-              <TableHead>Location</TableHead>
-              <TableHead>Manager</TableHead>
-              <TableHead>Status</TableHead>
-              {onEdit && <TableHead className="text-right">Actions</TableHead>}
+              <TableHead>{t("Name", "Nombre")}</TableHead>
+              <TableHead>{t("Mobile", "Celular")}</TableHead>
+              <TableHead>{t("Language", "Idioma")}</TableHead>
+              <TableHead>{t("Location", "Ubicación")}</TableHead>
+              <TableHead>{t("Manager", "Encargado")}</TableHead>
+              <TableHead>{t("Status", "Estado")}</TableHead>
+              {onEdit && (
+                <TableHead className="text-right">{t("Actions", "Acciones")}</TableHead>
+              )}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -576,7 +668,7 @@ function RosterRows({
               <TableRow key={r.id}>
                 <TableCell className="font-medium">{r.name || dash}</TableCell>
                 <TableCell className="tabular-nums">{r.mobile || dash}</TableCell>
-                <TableCell>{r.language || dash}</TableCell>
+                <TableCell>{r.language ? languageLabel(r.language) : dash}</TableCell>
                 <TableCell>{r.location || dash}</TableCell>
                 <TableCell>{r.manager || dash}</TableCell>
                 <TableCell>{status(r)}</TableCell>
@@ -591,12 +683,16 @@ function RosterRows({
         {rows.map((r) => (
           <li key={r.id} className="flex items-start justify-between gap-3 border-b py-4">
             <div className="min-w-0">
-              <p className="type-label">{r.name || "Name not given"}</p>
+              <p className="type-label">{r.name || t("Name not given", "Sin nombre")}</p>
               <p className="type-small mt-0.5 text-muted-foreground tabular-nums">
-                {r.mobile || "No mobile number"}
+                {r.mobile || t("No mobile number", "Sin número de celular")}
               </p>
               <p className="type-small text-muted-foreground">
-                {[r.language, r.location, r.manager && `Manager: ${r.manager}`]
+                {[
+                  r.language && languageLabel(r.language),
+                  r.location,
+                  r.manager && t(`Manager: ${r.manager}`, `Encargado: ${r.manager}`),
+                ]
                   .filter(Boolean)
                   .join(" · ")}
               </p>

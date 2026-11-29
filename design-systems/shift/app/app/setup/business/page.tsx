@@ -38,6 +38,7 @@ import {
   todayISO,
   validateProfile,
 } from "../../_lib/data"
+import { useT } from "../../_lib/i18n"
 import {
   newId,
   setState,
@@ -51,6 +52,7 @@ export default function BusinessProfilePage() {
   const { profile, profileSaved } = usePrototype()
   const [tried, setTried] = useState(false)
   const formRef = useRef<HTMLFormElement>(null)
+  const t = useT()
 
   const errors = tried ? validateProfile(profile) : {}
 
@@ -112,14 +114,20 @@ export default function BusinessProfilePage() {
   return (
     <SetupFrame
       current="business"
-      bright="Tell us about your business."
-      dim="It takes a few minutes, and you can change any of it later."
+      bright={t("Tell us about your business.", "Cuéntanos sobre tu negocio.")}
+      dim={t(
+        "It takes a few minutes, and you can change any of it later.",
+        "Toma unos minutos, y puedes cambiar todo después."
+      )}
     >
       <form ref={formRef} onSubmit={submit} noValidate className="max-w-[40rem]">
         {!profileSaved && (
           <div className="mb-10 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card px-5 py-4">
             <p className="type-small text-muted-foreground">
-              Walking through the prototype? Use a sample farm.
+              {t(
+                "Walking through the prototype? Use a sample farm.",
+                "¿Estás recorriendo el prototipo? Usa una granja de muestra."
+              )}
             </p>
             <Button
               type="button"
@@ -129,14 +137,14 @@ export default function BusinessProfilePage() {
                 set(sampleProfile())
               }}
             >
-              Fill in sample details
+              {t("Fill in sample details", "Llenar con datos de muestra")}
             </Button>
           </div>
         )}
 
         <FieldGroup>
           <Field data-invalid={!!errors.name}>
-            <FieldLabel htmlFor="biz-name">Business name</FieldLabel>
+            <FieldLabel htmlFor="biz-name">{t("Business name", "Nombre del negocio")}</FieldLabel>
             <Input
               {...describe("biz-name", errors.name)}
               value={profile.name}
@@ -144,15 +152,18 @@ export default function BusinessProfilePage() {
               autoComplete="organization"
             />
             <FieldDescription>
-              Workers see this name at the start of each payday text.
+              {t(
+                "Workers see this name at the start of each payday text.",
+                "Los trabajadores ven este nombre al inicio de cada mensaje del día de pago."
+              )}
             </FieldDescription>
             {errors.name && <FieldError id="biz-name-error">{errors.name}</FieldError>}
           </Field>
 
           <Field data-invalid={!!errors.industry}>
-            <FieldLabel htmlFor="biz-industry">Industry</FieldLabel>
+            <FieldLabel htmlFor="biz-industry">{t("Industry", "Industria")}</FieldLabel>
             <Select
-              items={industries}
+              items={industries.map((i) => ({ value: i.value, label: i.label }))}
               value={profile.industry || null}
               onValueChange={(v) => set({ industry: (v as string) ?? "" })}
             >
@@ -160,7 +171,7 @@ export default function BusinessProfilePage() {
                 {...describe("biz-industry", errors.industry)}
                 className="w-full"
               >
-                <SelectValue placeholder="Choose an industry" />
+                <SelectValue placeholder={t("Choose an industry", "Elige una industria")} />
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
@@ -173,7 +184,10 @@ export default function BusinessProfilePage() {
               </SelectContent>
             </Select>
             <FieldDescription>
-              The check-in questions come ready for your kind of work.
+              {t(
+                "The check-in questions come ready for your kind of work.",
+                "Las preguntas del check-in vienen listas para tu tipo de trabajo."
+              )}
             </FieldDescription>
             {errors.industry && (
               <FieldError id="biz-industry-error">{errors.industry}</FieldError>
@@ -182,11 +196,13 @@ export default function BusinessProfilePage() {
 
           <FieldSet className="gap-3">
             <FieldLegend variant="label" className="mb-0">
-              Locations
+              {t("Locations", "Ubicaciones")}
             </FieldLegend>
             <FieldDescription>
-              Each ranch, shed or site where a crew works. Concerns are grouped
-              by location.
+              {t(
+                "Each ranch, shed or site where a crew works. Concerns are grouped by location.",
+                "Cada rancho, galera o sitio donde trabaja una cuadrilla. Las inquietudes se agrupan por ubicación."
+              )}
             </FieldDescription>
             {profile.locations.map((l, i) => {
               const error = errors.location?.[l.id]
@@ -195,8 +211,12 @@ export default function BusinessProfilePage() {
                   <div className="flex gap-2">
                     <Input
                       {...describe(`biz-location-${l.id}`, error)}
-                      aria-label={`Location ${i + 1}`}
-                      placeholder={i === 0 ? "Home ranch" : "Another location"}
+                      aria-label={t(`Location ${i + 1}`, `Ubicación ${i + 1}`)}
+                      placeholder={
+                        i === 0
+                          ? t("Home ranch", "Rancho principal")
+                          : t("Another location", "Otra ubicación")
+                      }
                       value={l.name}
                       onChange={(e) => renameLocation(l.id, e.target.value)}
                     />
@@ -205,7 +225,10 @@ export default function BusinessProfilePage() {
                         type="button"
                         variant="ghost"
                         size="icon"
-                        aria-label={`Remove ${l.name || `location ${i + 1}`}`}
+                        aria-label={t(
+                          `Remove ${l.name || `location ${i + 1}`}`,
+                          `Quitar ${l.name || `ubicación ${i + 1}`}`
+                        )}
                         onClick={() =>
                           set({
                             locations: profile.locations.filter((x) => x.id !== l.id),
@@ -233,18 +256,18 @@ export default function BusinessProfilePage() {
               }
             >
               <HugeiconsIcon icon={Add01Icon} strokeWidth={2} data-icon="inline-start" />
-              Add another location
+              {t("Add another location", "Agregar otra ubicación")}
             </Button>
           </FieldSet>
 
           <FieldSet className="gap-3">
             <FieldLegend variant="label" className="mb-0">
-              Payday schedule
+              {t("Payday schedule", "Calendario de pago")}
             </FieldLegend>
             <RadioGroup
               value={profile.schedule || null}
               onValueChange={(v) => set({ schedule: v as Schedule })}
-              aria-label="Payday schedule"
+              aria-label={t("Payday schedule", "Calendario de pago")}
               aria-invalid={errors.schedule ? true : undefined}
               aria-describedby={errors.schedule ? "biz-schedule-error" : undefined}
               className="sm:grid-cols-2"
@@ -271,7 +294,7 @@ export default function BusinessProfilePage() {
           </FieldSet>
 
           <Field data-invalid={!!errors.nextPayday}>
-            <FieldLabel htmlFor="biz-payday">Next payday</FieldLabel>
+            <FieldLabel htmlFor="biz-payday">{t("Next payday", "Próximo día de pago")}</FieldLabel>
             <Input
               {...describe("biz-payday", errors.nextPayday)}
               type="date"
@@ -281,8 +304,10 @@ export default function BusinessProfilePage() {
               className="sm:max-w-56"
             />
             <FieldDescription>
-              The first check-in goes out on this day. After that it follows
-              your schedule.
+              {t(
+                "The first check-in goes out on this day. After that it follows your schedule.",
+                "El primer check-in sale este día. Después sigue tu calendario."
+              )}
             </FieldDescription>
             {errors.nextPayday && (
               <FieldError id="biz-payday-error">{errors.nextPayday}</FieldError>
@@ -292,16 +317,17 @@ export default function BusinessProfilePage() {
           <FieldSet className="gap-5">
             <div>
               <FieldLegend variant="label" className="mb-1">
-                Who hears about concerns
+                {t("Who hears about concerns", "Quién se entera de las inquietudes")}
               </FieldLegend>
               <FieldDescription>
-                When a worker raises a concern, this person gets it by text and
-                email with a suggested next step. A concern about a manager
-                comes here, not to that manager.
+                {t(
+                  "When a worker raises a concern, this person gets it by text and email with a suggested next step. A concern about a manager comes here, not to that manager.",
+                  "Cuando un trabajador plantea una inquietud, esta persona la recibe por mensaje de texto y correo con un siguiente paso sugerido. Una inquietud sobre un encargado llega aquí, no a ese encargado."
+                )}
               </FieldDescription>
             </div>
             <Field data-invalid={!!errors.contactName}>
-              <FieldLabel htmlFor="biz-contact-name">Name</FieldLabel>
+              <FieldLabel htmlFor="biz-contact-name">{t("Name", "Nombre")}</FieldLabel>
               <Input
                 {...describe("biz-contact-name", errors.contactName)}
                 value={profile.contactName}
@@ -314,7 +340,7 @@ export default function BusinessProfilePage() {
             </Field>
             <div className="grid gap-5 sm:grid-cols-2">
               <Field data-invalid={!!errors.contactMobile}>
-                <FieldLabel htmlFor="biz-contact-mobile">Mobile</FieldLabel>
+                <FieldLabel htmlFor="biz-contact-mobile">{t("Mobile", "Celular")}</FieldLabel>
                 <Input
                   {...describe("biz-contact-mobile", errors.contactMobile)}
                   type="tel"
@@ -331,7 +357,7 @@ export default function BusinessProfilePage() {
                 )}
               </Field>
               <Field data-invalid={!!errors.contactEmail}>
-                <FieldLabel htmlFor="biz-contact-email">Email</FieldLabel>
+                <FieldLabel htmlFor="biz-contact-email">{t("Email", "Correo electrónico")}</FieldLabel>
                 <Input
                   {...describe("biz-contact-email", errors.contactEmail)}
                   type="email"
@@ -350,8 +376,8 @@ export default function BusinessProfilePage() {
           </FieldSet>
         </FieldGroup>
 
-        <StepActions back={{ href: "/app", label: "Back to dashboard" }}>
-          <Button type="submit">Save and continue</Button>
+        <StepActions back={{ href: "/app", label: t("Back to dashboard", "Volver al panel") }}>
+          <Button type="submit">{t("Save and continue", "Guardar y continuar")}</Button>
         </StepActions>
       </form>
     </SetupFrame>

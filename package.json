@@ -7,6 +7,7 @@
     "dev:ds:v1": "npm run dev --prefix design-systems/payday -- --port 3930",
     "dev:ds:v2": "npm run dev --prefix design-systems/shift -- --port 3920",
     "build:ds": "node scripts/build-ds.mjs",
-    "build": "npm run build:ds && npm run build --prefix site"
+    "build": "npm run build:ds && npm run build --prefix site",
+    "build:share": "node scripts/build-share.mjs"
   }
 }
