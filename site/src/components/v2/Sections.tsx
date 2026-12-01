@@ -31,7 +31,7 @@ function Head({ title, dim, body, dark = false }: { title: string; dim?: string;
 const ART = ["text", "answer", "fix", "record"];
 
 function StepText({ i }: { i: number }) {
-  const { faq, features, footer, math, pricing, promises, site, stats, v2, v3, who, heads } = useCopy();
+  const { faq, features, footer, math, pricing, promises, site, stats, v2, v3, who, heads, ui, gov } = useCopy();
   const L = v3.loop.steps;
   const s = L[i];
   return (
@@ -45,7 +45,7 @@ function StepText({ i }: { i: number }) {
 }
 
 export function Loop() {
-  const { faq, features, footer, math, pricing, promises, site, stats, v2, v3, who, heads } = useCopy();
+  const { faq, features, footer, math, pricing, promises, site, stats, v2, v3, who, heads, ui, gov } = useCopy();
   const L = v3.loop.steps;
   const ref = useRef<HTMLDivElement>(null);
   const still = useStill();
@@ -118,7 +118,7 @@ export function Loop() {
 /* What the owner gets: an inset panel of rows that open               */
 /* ------------------------------------------------------------------ */
 export function Gets() {
-  const { faq, features, footer, math, pricing, promises, site, stats, v2, v3, who, heads } = useCopy();
+  const { faq, features, footer, math, pricing, promises, site, stats, v2, v3, who, heads, ui, gov } = useCopy();
   const L = v3.loop.steps;
   const [on, setOn] = useState<number | null>(0);
   return (
@@ -165,7 +165,7 @@ export function Gets() {
 /* One number, said as a sentence, as large as it will go              */
 /* ------------------------------------------------------------------ */
 export function BigStat() {
-  const { faq, features, footer, math, pricing, promises, site, stats, v2, v3, who, heads } = useCopy();
+  const { faq, features, footer, math, pricing, promises, site, stats, v2, v3, who, heads, ui, gov } = useCopy();
   const L = v3.loop.steps;
   return (
     <section className="wrap sec">
@@ -178,7 +178,7 @@ export function BigStat() {
               <CountUp to={s.value} prefix={s.prefix} suffix={s.suffix} className="display text-[clamp(2.6rem,5vw,4.4rem)] !leading-none" />
               <div>
                 <p className="text-[1.05rem] leading-snug">{s.label}</p>
-                <p className="mt-2 text-[0.82rem] text-mute">Source: {s.source}</p>
+                <p className="mt-2 text-[0.82rem] text-mute">{ui.source}: {s.source}</p>
               </div>
             </Up>
           );
@@ -195,11 +195,11 @@ export function BigStat() {
 /* Languages: the same greeting, drifting past in six of them          */
 /* ------------------------------------------------------------------ */
 export function Languages() {
-  const { faq, features, footer, math, pricing, promises, site, stats, v2, v3, who, heads } = useCopy();
+  const { faq, features, footer, math, pricing, promises, site, stats, v2, v3, who, heads, ui, gov } = useCopy();
   const L = v3.loop.steps;
   const g = [...features.greetings, ...features.greetings];
   return (
-    <section aria-label="Works in the language your team speaks" className="langs rule-t rule-b overflow-hidden py-[clamp(2rem,3.5vw,3rem)]">
+    <section aria-label={ui.languages} className="langs rule-t rule-b overflow-hidden py-[clamp(2rem,3.5vw,3rem)]">
       <div className="flex w-max animate-marquee items-baseline gap-14 hover:[animation-play-state:paused]" style={{ animationDuration: "70s" }}>
         {g.map((x, i) => (
           <p key={i} lang={["en", "es", "zh", "tl", "vi", "ko"][i % 6]} aria-hidden={i >= 6} className="display flex items-baseline gap-4 whitespace-nowrap text-[clamp(1.7rem,3.6vw,3.2rem)]">
@@ -223,7 +223,7 @@ const TALLEST = PENALTY * 250 * 52;
 const PANEL = "var(--color-paper-2)";
 
 export function MathV2() {
-  const { faq, features, footer, math, pricing, promises, site, stats, v2, v3, who, heads } = useCopy();
+  const { faq, features, footer, math, pricing, promises, site, stats, v2, v3, who, heads, ui, gov } = useCopy();
   const L = v3.loop.steps;
   const [n, setN] = useState(50);
   const [sched, setSched] = useState(1);
@@ -289,7 +289,7 @@ export function MathV2() {
 /* Who it's for: four names, one open at a time                        */
 /* ------------------------------------------------------------------ */
 export function WhoV2() {
-  const { faq, features, footer, math, pricing, promises, site, stats, v2, v3, who, heads } = useCopy();
+  const { faq, features, footer, math, pricing, promises, site, stats, v2, v3, who, heads, ui, gov } = useCopy();
   const L = v3.loop.steps;
   const [on, setOn] = useState(0);
   return (
@@ -345,6 +345,38 @@ export function WhoV2() {
 }
 
 /* ------------------------------------------------------------------ */
+/* Government agencies: their own section (version 2-A)                */
+/* ------------------------------------------------------------------ */
+export function GovA() {
+  const { site, gov } = useCopy();
+  return (
+    <section id="agencies" className="wrap sec scroll-mt-10">
+      <div className="grid gap-x-6 gap-y-12 lg:grid-cols-12">
+        <div className="lg:col-span-5">
+          <TwoTone bright={gov.bright} dim={gov.dim} className="h2" />
+          <Up delay={0.15}>
+            <p className="lede mt-6 max-w-[30rem] text-mute">{gov.body}</p>
+            <a href={`mailto:${site.contactEmail}`} className="btn btn-ink mt-8">
+              {gov.cta}
+            </a>
+          </Up>
+        </div>
+        <ul className="rule-b lg:col-span-6 lg:col-start-7">
+          {gov.points.map((p, i) => (
+            <Up key={p.title} delay={i * 0.06} className="rule-t py-6">
+              <li className="grid list-none gap-x-6 gap-y-2 sm:grid-cols-[14rem_1fr]">
+                <h3 className="text-[1.3rem] leading-[1.15] tracking-[-0.03em]">{p.title}</h3>
+                <p className="text-[1rem] leading-relaxed text-mute">{p.body}</p>
+              </li>
+            </Up>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* Trades: a strip of tall photographs running off both edges          */
 /* ------------------------------------------------------------------ */
 export function Trades() {
@@ -374,7 +406,7 @@ export function Trades() {
 /* The limits: a ruled grid of things it will never do                 */
 /* ------------------------------------------------------------------ */
 export function Limits() {
-  const { faq, features, footer, math, pricing, promises, site, stats, v2, v3, who, heads } = useCopy();
+  const { faq, features, footer, math, pricing, promises, site, stats, v2, v3, who, heads, ui, gov } = useCopy();
   const L = v3.loop.steps;
   return (
     <section className="sec px-3 md:px-4">
@@ -384,7 +416,7 @@ export function Limits() {
           {promises.items.map((p, i) => (
             <Up key={p.title} delay={(i % 4) * 0.06} className="rule-t py-6">
               <li className="list-none">
-                <p className="text-[0.85rem] text-blue">Never</p>
+                <p className="text-[0.85rem] text-blue">{ui.never}</p>
                 <h3 className="mt-2 text-[1.3rem] leading-[1.15] tracking-[-0.03em]">{p.title}</h3>
                 <p className="mt-3 text-[0.95rem] leading-relaxed text-mute">{p.body}</p>
               </li>
@@ -400,7 +432,7 @@ export function Limits() {
 /* Pricing: three ruled rows                                           */
 /* ------------------------------------------------------------------ */
 export function PricingV2() {
-  const { faq, features, footer, math, pricing, promises, site, stats, v2, v3, who, heads } = useCopy();
+  const { faq, features, footer, math, pricing, promises, site, stats, v2, v3, who, heads, ui, gov } = useCopy();
   const L = v3.loop.steps;
   return (
     <section id="pricing" className="on-dark scroll-mt-10 bg-ink text-paper">
@@ -438,7 +470,7 @@ export function PricingV2() {
 /* Questions: a plain ruled list beside a heading that stays put       */
 /* ------------------------------------------------------------------ */
 export function FaqV2() {
-  const { faq, features, footer, math, pricing, promises, site, stats, v2, v3, who, heads } = useCopy();
+  const { faq, features, footer, math, pricing, promises, site, stats, v2, v3, who, heads, ui, gov } = useCopy();
   const L = v3.loop.steps;
   const [open, setOpen] = useState<number | null>(0);
   return (
@@ -486,7 +518,7 @@ export function FaqV2() {
 /* The last shot, then the name set as large as it goes                */
 /* ------------------------------------------------------------------ */
 export function ClosingV2() {
-  const { faq, features, footer, math, pricing, promises, site, stats, v2, v3, who, heads } = useCopy();
+  const { faq, features, footer, math, pricing, promises, site, stats, v2, v3, who, heads, ui, gov } = useCopy();
   const L = v3.loop.steps;
   const c = v2.closing;
   const shot = useVariant().closing;
@@ -516,7 +548,7 @@ export function ClosingV2() {
 }
 
 export function FooterV2() {
-  const { faq, features, footer, math, pricing, promises, site, stats, v2, v3, who, heads } = useCopy();
+  const { faq, features, footer, math, pricing, promises, site, stats, v2, v3, who, heads, ui, gov } = useCopy();
   const L = v3.loop.steps;
   const still = useStill();
   return (

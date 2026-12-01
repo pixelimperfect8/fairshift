@@ -613,6 +613,7 @@ export const v2a = {
     title: "Farms first. Then every hourly team.",
     body: "We're starting with farms and agriculture, then other hourly teams: kitchens, workshops, job sites and routes. Phones over laptops, short words over long ones.",
     items: [
+      { photo: "1741940365425-1b9a575d373e", alt: "A farm worker carrying a bundle of the harvest", name: "Fields" },
       { photo: "1576704546872-8d647cd96f8d", alt: "A cook working over steam in a busy open kitchen", name: "Kitchens" },
       { photo: "1676018366904-c083ed678e60", alt: "A mechanic at the bench in a warmly lit garage", name: "Garages" },
       { photo: "1745267652572-573ae6e81e40", alt: "A builder in a hard hat working in low light on site", name: "Job sites" },

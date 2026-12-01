@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { setLang, useLang, type Lang } from "@/lib/lang";
 import { AnimatePresence, motion } from "framer-motion";
 import { Menu, X } from "lucide-react";
 import { useCopy } from "@/components/v2/variant";
@@ -11,22 +12,10 @@ const LANGS = [
   { code: "es", label: "ES", name: "Español" },
 ] as const;
 
-/** EN / ES. It remembers the choice and marks the page language; the Spanish copy itself is not written yet. */
+/** EN / ES. The choice is shared (lib/lang.ts) and remembered. Version 2-A shows Spanish copy; versions 1 and 2 only mark the page language. */
 export function LanguageToggle({ className = "", round = false }: { className?: string; round?: boolean }) {
-  const [lang, setLang] = useState<string>("en");
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem("fairshift-lang");
-      if (saved === "en" || saved === "es") setLang(saved);
-    } catch {}
-  }, []);
-  const pick = (code: string) => {
-    setLang(code);
-    document.documentElement.lang = code;
-    try {
-      window.localStorage.setItem("fairshift-lang", code);
-    } catch {}
-  };
+  const lang = useLang();
+  const pick = (code: Lang) => setLang(code);
   return (
     <div role="group" aria-label="Language" className={`flex items-center ${round ? "rounded-full" : "rounded-lg"} bg-paper/10 p-0.5 text-[0.85rem] ${className}`}>
       {LANGS.map((l) => (
@@ -47,7 +36,7 @@ export function LanguageToggle({ className = "", round = false }: { className?: 
 
 // Wordmark on the left, everything else gathered on the right.
 export default function HeaderV2() {
-  const { nav, site } = useCopy();
+  const { nav, site, ui } = useCopy();
   const [solid, setSolid] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -61,7 +50,7 @@ export default function HeaderV2() {
   return (
     <header className={`fixed inset-x-0 top-0 z-50 text-paper transition-[background-color,backdrop-filter] duration-500 ${solid || open ? "bg-ink/90 backdrop-blur-xl" : "bg-transparent"}`}>
       <div className="flex h-[4.5rem] items-center justify-between px-[clamp(1.25rem,2.4vw,2rem)]">
-        <a href="#top" aria-label="FairShift home">
+        <a href="#top" aria-label={ui.home}>
           <Logo />
         </a>
         <div className="flex items-center gap-2">
@@ -75,9 +64,9 @@ export default function HeaderV2() {
           </nav>
           <LanguageToggle className="mr-2 hidden lg:flex" />
           <a href={site.demoUrl} className="btn btn-blue !min-h-11 !px-5 !text-[0.94rem]">
-            Book a demo
+            {ui.demo}
           </a>
-          <button type="button" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} onClick={() => setOpen((o) => !o)} className="grid h-11 w-11 place-items-center lg:hidden">
+          <button type="button" aria-label={open ? ui.closeMenu : ui.openMenu} aria-expanded={open} onClick={() => setOpen((o) => !o)} className="grid h-11 w-11 place-items-center lg:hidden">
             {open ? <X size={20} /> : <Menu size={20} />}
           </button>
         </div>
