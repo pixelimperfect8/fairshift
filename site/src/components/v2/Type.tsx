@@ -18,8 +18,9 @@ export function TwoTone({ bright, dim, as: Tag = "h2", className = "", delay = 0
       </Tag>
     );
   return (
-    // the heading watches for the viewport; its words start clipped and can't
-    <M className={className} initial="out" whileInView="in" viewport={{ once: true, margin: "-60px" }} transition={{ staggerChildren: 0.035, delayChildren: delay }}>
+    // the heading watches for the viewport; its words start clipped and can't.
+    // Keyed by its text, so a change of language plays it in again in full.
+    <M key={bright + (dim ?? "")} className={className} initial="out" whileInView="in" viewport={{ once: true, margin: "-60px" }} transition={{ staggerChildren: 0.035, delayChildren: delay }}>
       {words.map((x, i) => (
         <span key={i} className="inline-block overflow-hidden pb-[0.14em] -mb-[0.14em] align-top">
           <motion.span className={`inline-block ${x.dim ? "dim" : ""}`} variants={{ out: { y: "112%" }, in: { y: 0 } }} transition={{ duration: 0.9, ease }}>
