@@ -2,12 +2,25 @@
 
 import { useEffect, useRef, useState } from "react"
 
+import { Button } from "@/components/ui/button"
+
 import { plural } from "../_lib/data"
 import { useT } from "../_lib/i18n"
 import { buildLedger } from "../_lib/ledger"
-import type { State } from "../_lib/store"
+import { useLocationFilter } from "../_lib/org"
+import type { State, Worker } from "../_lib/store"
 import { AllClear, DashTabs, type DashView } from "./dashboard-shared"
 import { EventLog } from "./event-log"
+import {
+  AddPersonButton,
+  CheckRows,
+  MatchColumns,
+  RosterDialogs,
+  RosterList,
+  UploadChoices,
+  useImportLabel,
+  useRosterUpload,
+} from "./roster"
 import {
   ConcernAccordion,
   ExportButton,
@@ -18,7 +31,8 @@ import {
 /**
  * The set-up dashboard: what needs you first, as a list to work through with one concern
  * open at a time. Then the record as an event log: every check-in, reply,
- * concern and note, one dated, read-only row each, opened one at a time.
+ * concern and note, one dated, read-only row each, opened one at a time. Then
+ * the roster, to keep up to date after setup.
  */
 /** the header's height, and how much of the band stays in view when pinned */
 const HEADER = 64
@@ -29,9 +43,20 @@ export function DashboardB({ state }: { state: State }) {
   const { entries, concerns, paydays, replies, since } =
     buildLedger(state)
   const t = useT()
-  const open = concerns.filter((c) => !c.addressedOn)
+  // the location chosen in the business menu narrows what needs you and the roster
+  const chosen = useLocationFilter()
+  const scope = profile.locations.some((l) => l.name === chosen) ? chosen : ""
+  const open = concerns.filter(
+    (c) => !c.addressedOn && (!scope || c.where === scope)
+  )
+  const crew = scope ? workers.filter((w) => w.location === scope) : workers
 
   const [view, setView] = useState<DashView>("needs")
+  // the Roster tab: its list, or a step of uploading more; and the add/edit dialog,
+  // which the pinned bar can open too
+  const [rosterStep, setRosterStep] = useState<RosterStep>("list")
+  const [editing, setEditing] = useState<Worker | "new" | null>(null)
+  const [removing, setRemoving] = useState<Worker | null>(null)
 
   // The band pins as you scroll: it slides up under the header until only its
   // bottom 16px of gradient shows, and the tabs pin just below that strip.
@@ -47,13 +72,21 @@ export function DashboardB({ state }: { state: State }) {
     return () => ro.disconnect()
   }, [])
 
-  // The record's own Expand all / Export record buttons: once half of them has
-  // slid under the pinned (opaque) tab bar, the bar shows its copy, so the swap
-  // happens as they go under rather than after they have gone.
+  // The record's own Export record button, or the roster's Add a person / Upload
+  // more: once half of them has slid under the pinned (opaque) tab bar, the bar
+  // shows its copy, so the swap happens as they go under rather than after they
+  // have gone.
   const inlineRef = useRef<HTMLDivElement>(null)
   const [inlineHidden, setInlineHidden] = useState(false)
+  const barActions =
+    view === "records" ? (
+      <ExportButton state={state} />
+    ) : view === "roster" && rosterStep === "list" ? (
+      <AddPersonButton onClick={() => setEditing("new")} />
+    ) : undefined
+  const tracked = barActions ? view : null
   useEffect(() => {
-    if (view !== "records") return
+    if (!tracked) return
     const el = inlineRef.current
     const bar = document.querySelector<HTMLElement>("[data-dash-tabs]")
     if (!el || !bar) return
@@ -71,7 +104,7 @@ export function DashboardB({ state }: { state: State }) {
       io.disconnect()
       setInlineHidden(false)
     }
-  }, [view])
+  }, [tracked])
 
   return (
     <>
@@ -82,7 +115,8 @@ export function DashboardB({ state }: { state: State }) {
       >
         <div className="fs-wrap py-12 sm:py-16">
           <p className="type-small text-muted-foreground">
-            {profile.name} ·{" "}
+            {profile.name}
+            {scope && ` · ${scope}`} ·{" "}
             {t(
               `${plural(paydays.length, "payday", "paydays")} of check-ins`,
               `${plural(paydays.length, "día de pago", "días de pago")} con check-in`
@@ -117,11 +151,10 @@ export function DashboardB({ state }: { state: State }) {
         value={view}
         onChange={setView}
         openCount={open.length}
+        workerCount={crew.length}
         top={HEADER + STRIP}
-        actions={
-          view === "records" ? <ExportButton state={state} /> : undefined
-        }
-        actionsVisible={view === "records" && inlineHidden}
+        actions={barActions}
+        actionsVisible={Boolean(barActions) && inlineHidden}
       />
 
       {view === "needs" && (
@@ -168,6 +201,176 @@ export function DashboardB({ state }: { state: State }) {
         </main>
       )}
 
+      {view === "roster" && (
+        <RosterTab
+          state={state}
+          step={rosterStep}
+          onStep={setRosterStep}
+          onAdd={() => setEditing("new")}
+          onEdit={setEditing}
+          onRemove={setRemoving}
+          actionsRef={inlineRef}
+          only={scope}
+        />
+      )}
+
+      {/* outside the tab, so the pinned bar's Add a person opens them too */}
+      <RosterDialogs
+        editing={editing}
+        onEditClose={() => setEditing(null)}
+        removing={removing}
+        onRemoveClose={() => setRemoving(null)}
+      />
     </>
+  )
+}
+
+// ---- the Roster tab -------------------------------------------------------------
+
+type RosterStep = "list" | "upload" | "map" | "preview"
+
+/**
+ * The live roster, to keep up to date after setup: the same list, dialogs and
+ * upload steps as setup, with the step's buttons inline under it rather than in
+ * setup's bottom bar. Every change saves to the roster straight away.
+ */
+function RosterTab({
+  state,
+  step,
+  onStep,
+  onAdd,
+  onEdit,
+  onRemove,
+  actionsRef,
+  only,
+}: {
+  state: State
+  /** a location to narrow the list to, or "" for everyone */
+  only: string
+  step: RosterStep
+  onStep: (step: RosterStep) => void
+  onAdd: () => void
+  onEdit: (w: Worker) => void
+  onRemove: (w: Worker) => void
+  actionsRef: React.Ref<HTMLDivElement>
+}) {
+  const { workers, profile } = state
+  const locations = profile.locations
+  const t = useT()
+
+  // each step starts at the top of the tab: if the page is scrolled past it,
+  // bring the tab back up under the pinned bar
+  const panelRef = useRef<HTMLElement>(null)
+  const go = (next: RosterStep) => {
+    onStep(next)
+    const el = panelRef.current
+    const bar = document.querySelector<HTMLElement>("[data-dash-tabs]")
+    if (!el || !bar) return
+    const y =
+      el.getBoundingClientRect().top +
+      window.scrollY -
+      (HEADER + STRIP + bar.offsetHeight)
+    if (window.scrollY > y) window.scrollTo({ top: y })
+  }
+
+  const upload = useRosterUpload({
+    workers,
+    locations,
+    onOpened: () => go("map"),
+    onImported: () => go("list"),
+  })
+  const importLabel = useImportLabel(upload.preview.length)
+
+  // a step that lost its file (the tab was left and come back to) starts over,
+  // and an empty roster opens on the ways in, as setup does
+  const shown =
+    ((step === "map" || step === "preview") && !(upload.sheet && upload.mapping)) ||
+    (step === "list" && !workers.length)
+      ? "upload"
+      : step
+
+  return (
+    <section
+      ref={panelRef}
+      aria-label={t("Roster", "Trabajadores")}
+      className="fs-wrap py-12 sm:py-16"
+    >
+      {shown === "list" && (
+        <RosterList
+          workers={only ? workers.filter((w) => w.location === only) : workers}
+          locations={locations}
+          onAdd={onAdd}
+          onUpload={() => go("upload")}
+          onEdit={onEdit}
+          onRemove={onRemove}
+          actionsRef={actionsRef}
+        />
+      )}
+
+      {shown === "upload" && (
+        <div className="max-w-[44rem]">
+          <UploadChoices upload={upload} onAddOne={onAdd} />
+          {workers.length > 0 && (
+            <StepButtons
+              back={{
+                label: t("Back to the roster", "Volver a la lista de trabajadores"),
+                onClick: () => go("list"),
+              }}
+            />
+          )}
+        </div>
+      )}
+
+      {shown === "map" && (
+        <div className="max-w-[44rem]">
+          <MatchColumns upload={upload} />
+          <StepButtons
+            back={{
+              label: t("Choose a different file", "Elegir otro archivo"),
+              onClick: () => {
+                upload.clear()
+                go("upload")
+              },
+            }}
+          >
+            <Button onClick={() => upload.tryPreview() && go("preview")}>
+              {t("Preview rows", "Ver las filas")}
+            </Button>
+          </StepButtons>
+        </div>
+      )}
+
+      {shown === "preview" && (
+        <div>
+          <CheckRows upload={upload} />
+          <StepButtons
+            back={{
+              label: t("Change columns", "Cambiar columnas"),
+              onClick: () => go("map"),
+            }}
+          >
+            <Button onClick={upload.importRows}>{importLabel}</Button>
+          </StepButtons>
+        </div>
+      )}
+    </section>
+  )
+}
+
+/** An upload step's Back and next buttons, in a ruled row under it. */
+function StepButtons({
+  back,
+  children,
+}: {
+  back: { label: string; onClick: () => void }
+  children?: React.ReactNode
+}) {
+  return (
+    <div className="mt-8 flex items-center justify-between gap-3 border-t pt-6">
+      <Button variant="ghost" className="-ml-3 px-3" onClick={back.onClick}>
+        {back.label}
+      </Button>
+      {children}
+    </div>
   )
 }

@@ -4,7 +4,7 @@
 // localStorage, so a walkthrough survives a reload and "Start over" clears it.
 import { useSyncExternalStore } from "react"
 
-export type Schedule = "weekly" | "biweekly" | "semimonthly" | "monthly"
+export type Schedule = "weekly" | "biweekly" | "semimonthly" | "monthly" | "custom"
 
 export type Location = { id: string; name: string }
 
@@ -13,7 +13,9 @@ export type Profile = {
   industry: string
   locations: Location[]
   schedule: Schedule | ""
-  nextPayday: string // yyyy-mm-dd
+  nextPayday: string // yyyy-mm-dd; for "custom", the earliest custom date from today on
+  /** Paydays picked one by one for a "custom" schedule, yyyy-mm-dd, sorted. */
+  customDates?: string[]
   contactName: string
   contactMobile: string
   contactEmail: string
@@ -55,6 +57,7 @@ const initial: State = {
     locations: [{ id: "loc-1", name: "" }],
     schedule: "",
     nextPayday: "",
+    customDates: [],
     contactName: "",
     contactMobile: "",
     contactEmail: "",

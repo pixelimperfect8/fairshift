@@ -4,8 +4,10 @@ import { useRef, useState } from "react"
 import { useRouter } from "../../_lib/nav"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Add01Icon, Cancel01Icon } from "@hugeicons/core-free-icons"
+import { enUS, es } from "react-day-picker/locale"
 
 import { Button } from "@/components/ui/button"
+import { Calendar } from "@/components/ui/calendar"
 import {
   Field,
   FieldContent,
@@ -30,15 +32,19 @@ import {
 
 import { SetupFrame, StepActions } from "../../_components/shell"
 import {
+  formatDate,
   formatPhone,
   hasErrors,
   industries,
+  nextCustomPayday,
   sampleProfile,
   schedules,
+  sortDates,
+  toISO,
   todayISO,
   validateProfile,
 } from "../../_lib/data"
-import { useT } from "../../_lib/i18n"
+import { useLang, useT } from "../../_lib/i18n"
 import {
   newId,
   setState,
@@ -85,7 +91,7 @@ export default function BusinessProfilePage() {
     if (hasErrors(validateProfile(profile))) {
       requestAnimationFrame(() => {
         formRef.current
-          ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+          ?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid-target]')
           ?.focus()
       })
       return
@@ -100,6 +106,9 @@ export default function BusinessProfilePage() {
         contactEmail: s.profile.contactEmail.trim(),
         contactMobile: formatPhone(s.profile.contactMobile),
         locations: s.profile.locations.map((l) => ({ ...l, name: l.name.trim() })),
+        ...(s.profile.schedule === "custom" && {
+          nextPayday: nextCustomPayday(s.profile.customDates),
+        }),
       },
     }))
     router.push("/app/setup/workers")
@@ -122,7 +131,7 @@ export default function BusinessProfilePage() {
     >
       <form ref={formRef} onSubmit={submit} noValidate className="max-w-[40rem]">
         {!profileSaved && (
-          <div className="mb-10 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card px-5 py-4">
+          <div className="mb-10 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white shadow-[var(--shadow-soft)] px-5 py-4">
             <p className="type-small text-muted-foreground">
               {t(
                 "Walking through the prototype? Use a sample farm.",
@@ -266,14 +275,23 @@ export default function BusinessProfilePage() {
             </FieldLegend>
             <RadioGroup
               value={profile.schedule || null}
-              onValueChange={(v) => set({ schedule: v as Schedule })}
+              onValueChange={(v) => {
+                const schedule = v as Schedule
+                const next = nextCustomPayday(profile.customDates)
+                // custom paydays drive the next payday, once there is one
+                set(schedule === "custom" && next ? { schedule, nextPayday: next } : { schedule })
+              }}
               aria-label={t("Payday schedule", "Calendario de pago")}
               aria-invalid={errors.schedule ? true : undefined}
               aria-describedby={errors.schedule ? "biz-schedule-error" : undefined}
               className="sm:grid-cols-2"
             >
               {schedules.map((s) => (
-                <FieldLabel key={s.value} htmlFor={`biz-schedule-${s.value}`}>
+                <FieldLabel
+                  key={s.value}
+                  htmlFor={`biz-schedule-${s.value}`}
+                  className={s.value === "custom" ? "sm:col-span-2" : undefined}
+                >
                   <Field orientation="horizontal">
                     <FieldContent>
                       <FieldTitle>{s.label}</FieldTitle>
@@ -291,8 +309,19 @@ export default function BusinessProfilePage() {
             {errors.schedule && (
               <FieldError id="biz-schedule-error">{errors.schedule}</FieldError>
             )}
+            {profile.schedule === "custom" && (
+              <CustomPaydays
+                dates={profile.customDates ?? []}
+                error={errors.customDates}
+                onChange={(dates) => {
+                  const sorted = sortDates(dates)
+                  set({ customDates: sorted, nextPayday: nextCustomPayday(sorted) })
+                }}
+              />
+            )}
           </FieldSet>
 
+          {profile.schedule !== "custom" && (
           <Field data-invalid={!!errors.nextPayday}>
             <FieldLabel htmlFor="biz-payday">{t("Next payday", "Próximo día de pago")}</FieldLabel>
             <Input
@@ -313,6 +342,7 @@ export default function BusinessProfilePage() {
               <FieldError id="biz-payday-error">{errors.nextPayday}</FieldError>
             )}
           </Field>
+          )}
 
           <FieldSet className="gap-5">
             <div>
@@ -381,5 +411,97 @@ export default function BusinessProfilePage() {
         </StepActions>
       </form>
     </SetupFrame>
+  )
+}
+
+const parseDay = (iso: string) => {
+  const [y, m, d] = iso.split("-").map(Number)
+  return new Date(y, m - 1, d)
+}
+
+/** The calendar and list of picked paydays, for a custom schedule. */
+function CustomPaydays({
+  dates,
+  error,
+  onChange,
+}: {
+  dates: string[]
+  error?: string
+  onChange: (dates: string[]) => void
+}) {
+  const t = useT()
+  const lang = useLang()
+  const today = todayISO()
+  const first = dates.find((d) => d >= today)
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div
+        role="group"
+        tabIndex={-1}
+        aria-label={t("Custom paydays", "Días de pago personalizados")}
+        data-invalid-target={error ? true : undefined}
+        aria-describedby={error ? "biz-custom-error" : "biz-custom-description"}
+        className="flex flex-col gap-4 rounded-xl border p-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 data-invalid-target:border-destructive sm:flex-row sm:gap-6"
+      >
+        <Calendar
+          mode="multiple"
+          selected={dates.map(parseDay)}
+          onSelect={(picked) => onChange((picked ?? []).map(toISO))}
+          defaultMonth={first ? parseDay(first) : undefined}
+          disabled={{ before: parseDay(today) }}
+          locale={lang === "es" ? es : enUS}
+          className="self-center rounded-lg p-0 sm:self-start"
+        />
+        <div className="flex min-w-0 flex-1 flex-col gap-2 sm:pt-1">
+          <p className="type-small font-medium">
+            {dates.length === 0
+              ? t("No paydays yet", "Aún no hay días de pago")
+              : t(
+                  `${dates.length} ${dates.length === 1 ? "payday" : "paydays"}`,
+                  `${dates.length} ${dates.length === 1 ? "día de pago" : "días de pago"}`
+                )}
+          </p>
+          <p id="biz-custom-description" className="type-small text-muted-foreground">
+            {t(
+              "Tap each day you pay your crew. A check-in goes out on every one.",
+              "Toca cada día en que le pagas a tu cuadrilla. Sale un check-in en cada uno."
+            )}
+          </p>
+          {dates.length > 0 && (
+            <ul className="mt-1 flex flex-col">
+              {dates.map((d) => {
+                const passed = d < today
+                return (
+                  <li
+                    key={d}
+                    className="flex items-center justify-between gap-2 border-b py-1 last:border-b-0"
+                  >
+                    <span
+                      className={
+                        passed ? "type-small text-muted-foreground" : "type-small"
+                      }
+                    >
+                      {formatDate(d)}
+                      {passed && t(" · passed", " · ya pasó")}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={t(`Remove ${formatDate(d)}`, `Quitar ${formatDate(d)}`)}
+                      onClick={() => onChange(dates.filter((x) => x !== d))}
+                    >
+                      <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} />
+                    </Button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </div>
+      </div>
+      {error && <FieldError id="biz-custom-error">{error}</FieldError>}
+    </div>
   )
 }

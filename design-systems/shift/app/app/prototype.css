@@ -53,6 +53,14 @@
 body:has([data-step-actions]) [data-slot="toast-viewport"] {
   bottom: 5.5rem;
 }
+/* With several businesses, a rail of them runs down the left edge on wider
+   screens; the bottom bar of a setup step starts after it. */
+@media (min-width: 640px) {
+  .fs-app[data-rail] [data-step-actions] {
+    left: 72px;
+  }
+}
+
 /* The brand blue band (the dashboard's top section). Text and controls
    inside it re-colour from these tokens: white on blue, quieter text at 72%,
    outline buttons as white hairlines. */
@@ -244,4 +252,125 @@ body:has(.fs-app) {
   .fs-band-blue::before {
     animation: none;
   }
+}
+
+/* Dark mode (Mercury-inspired): deep blue-black, soft hairlines, a lifted blue.
+   The design system's ThemeProvider puts .dark on <html> (the header toggle or
+   the "d" key). The prototype's warm daylight tokens are swapped for these on
+   the page, on body (for dialogs, menus and toasts in portals) and on .fs-app. */
+html.dark {
+  color-scheme: dark;
+}
+html.dark,
+html.dark body:has(.fs-app),
+html.dark .fs-app {
+  --ink: #ececf1;
+  --paper: #131419;
+  --band: #16171d;
+  --paper-2: #24252e;
+  --paper-soft: #1b1c23;
+  --paper-softer: #18191f;
+  --background: #131419;
+  --foreground: #ececf1;
+  --card: #1c1d24;
+  --card-foreground: #ececf1;
+  --popover: #1e1f27;
+  --popover-foreground: #ececf1;
+  --primary: #4c60ff;
+  --primary-foreground: #fff;
+  --primary-active: #4255f0;
+  --secondary: #ececf1;
+  --secondary-foreground: #131419;
+  --muted: #24252e;
+  --muted-foreground: #9497a5;
+  --accent: #262732;
+  --accent-foreground: #ececf1;
+  --accent-text: #9ba7ff;
+  --destructive: #ff6b5f;
+  --success: #3fd398;
+  --warning: #f0b44c;
+  --border: #ffffff14;
+  --input: #ffffff1f;
+  --field: #191a21;
+  --ring: #7685ff;
+  --chart-1: #4c60ff;
+  --chart-2: #ececf1;
+  --chart-3: #8f92a0;
+  --chart-4: #4a4c58;
+  --chart-5: #8f9dff;
+  --sidebar: #16171d;
+  --sidebar-foreground: #ececf1;
+  --sidebar-primary: #4c60ff;
+  --sidebar-primary-foreground: #fff;
+  --sidebar-accent: #24252e;
+  --sidebar-accent-foreground: #ececf1;
+  --sidebar-border: #ffffff14;
+  --sidebar-ring: #7685ff;
+  --shadow-soft: 0 0 0 1px #ffffff0d, 0 1px 2px #00000059, 0 16px 36px -16px #000000b3;
+}
+html.dark body:has(.fs-app),
+html.dark .fs-app {
+  background: #131419;
+  color: var(--foreground);
+}
+html.dark body {
+  background: #131419;
+}
+/* white panels (setup rows, the roster, thread lists) become raised surfaces */
+html.dark .bg-white {
+  background-color: #1c1d24;
+}
+html.dark .hover\:bg-white\/90:hover {
+  background-color: #22232b;
+}
+/* the blue band: a deep navy under a dimmer mesh */
+html.dark .fs-band-blue {
+  --primary: #4c60ff;
+  --foreground: #f3f4f8;
+  --muted-foreground: #ffffffad;
+  --border: #ffffff26;
+  --input: #ffffff33;
+  --muted: #ffffff14;
+  --ring: #fff;
+  background: #0f1436;
+}
+html.dark .fs-band-blue::before {
+  background-color: #141a52;
+  opacity: 0.5;
+  filter: blur(32px) saturate(0.85);
+}
+html.dark .fs-band-blue::after {
+  background: linear-gradient(90deg, #060920e6, #06092099 45%, #06092059);
+}
+html.dark .fs-band-blue .bg-white {
+  background-color: #f3f4f8;
+  color: #1f33e0;
+}
+html.dark .fs-band-blue .hover\:bg-white\/90:hover {
+  background-color: #e2e4ee;
+}
+/* the green of "addressed", lifted for the dark page */
+html.dark .text-\[\#16a34a\] {
+  color: #4ade80;
+}
+html.dark .border-\[\#16a34a\]\/50 {
+  border-color: #4ade8059;
+}
+html.dark
+  .bg-\[linear-gradient\(135deg\,rgb\(190_242_100\/0\.26\)\,rgb\(74_222_128\/0\.2\)\)\] {
+  background-image: linear-gradient(135deg, #bef2641f, #4ade801a);
+}
+/* fields: a hairline ring in place of the daylight drop shadow */
+html.dark .shadow-\[0_1px_2px_rgb\(10_10_10\/0\.04\)\] {
+  box-shadow: 0 0 0 1px #ffffff0d, 0 1px 2px #0000004d;
+}
+html.dark ::selection {
+  background: #5468ff66;
+}
+html.dark .fs-app > div > .fs-band {
+  border-bottom-color: var(--border);
+}
+/* the unfilled setup progress marks */
+html.dark [data-setup-progress] li > span[aria-hidden] {
+  background: #ffffff17 !important;
 }

@@ -1,7 +1,7 @@
 "use client"
 
 // Pieces of the set-up dashboard: dates, the shortcut past setup, the
-// Needs you / All records tabs, and the all-clear state.
+// Needs you / All records / Roster tabs, and the all-clear state.
 import { useEffect, useRef, useState } from "react"
 import { cn } from "cn"
 
@@ -22,6 +22,7 @@ import {
   CheckmarkCircle02Icon,
   InboxIcon,
   LeftToRightListBulletIcon,
+  UserGroupIcon,
 } from "@hugeicons/core-free-icons"
 import { Button } from "@/components/ui/button"
 import {
@@ -83,18 +84,19 @@ export function loadSampleDashboard() {
   window.scrollTo({ top: 0, behavior: "instant" })
 }
 
-// ---- the two views of the set-up dashboard --------------------------------------
+// ---- the views of the set-up dashboard ------------------------------------------
 
-export type DashView = "needs" | "records"
+export type DashView = "needs" | "records" | "roster"
 
 /**
- * "Needs you" and "All records", as line tabs under the top band, so what to
- * act on and the full history are never one long page.
+ * "Needs you", "All records" and "Roster", as line tabs under the top band, so
+ * what to act on, the full history and who gets the check-in are never one long page.
  */
 export function DashTabs({
   value,
   onChange,
   openCount,
+  workerCount,
   top = 64,
   actions,
   actionsVisible,
@@ -102,6 +104,8 @@ export function DashTabs({
   value: DashView
   onChange: (v: DashView) => void
   openCount: number
+  /** how many people are on the roster, shown quietly on its tab; leave out for no Roster tab */
+  workerCount?: number
   /** where it pins, in px from the top of the window (the header is 64px tall) */
   top?: number
   /** shown at the far right of the bar, only while it is pinned */
@@ -140,7 +144,7 @@ export function DashTabs({
               variant="line"
               aria-label={t("Dashboard sections", "Secciones del panel")}
             >
-              <TabsTrigger value="needs" className="group/tab after:bg-primary">
+              <TabsTrigger value="needs" className={tabClass}>
                 <TabIcon icon={InboxIcon} />
                 {t("Needs you", "Te necesita")}
                 {openCount > 0 && (
@@ -149,20 +153,34 @@ export function DashTabs({
                   </span>
                 )}
               </TabsTrigger>
-              <TabsTrigger value="records" className="group/tab after:bg-primary">
+              <TabsTrigger value="records" className={tabClass}>
                 <TabIcon icon={LeftToRightListBulletIcon} />
-                {t("All records", "Todos los registros")}
+                {/* shorter on a phone, so all three tabs fit */}
+                <span className="sm:hidden">{t("Records", "Registros")}</span>
+                <span className="max-sm:hidden">
+                  {t("All records", "Todos los registros")}
+                </span>
               </TabsTrigger>
+              {workerCount !== undefined && (
+                <TabsTrigger value="roster" className={tabClass}>
+                  <TabIcon icon={UserGroupIcon} />
+                  {t("Roster", "Trabajadores")}
+                  <span className="inline-flex min-w-5 items-center justify-center rounded-[4px] bg-foreground/[0.06] px-1 text-xs text-muted-foreground tabular-nums">
+                    {workerCount}
+                  </span>
+                </TabsTrigger>
+              )}
             </TabsList>
           </Tabs>
           {actions && (
             // always in place, so it can animate both ways: it rises in and
-            // fades up when shown, and drops away when hidden
+            // fades up when shown, and drops away when hidden. Left out on a
+            // phone, where the three tabs take the whole bar
             <div
               inert={!(actionsVisible ?? stuck)}
               aria-hidden={!(actionsVisible ?? stuck)}
               className={cn(
-                "-mt-3 flex shrink-0 items-center gap-2 self-stretch transition-[opacity,translate] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
+                "-mt-3 flex shrink-0 items-center gap-2 self-stretch max-sm:hidden transition-[opacity,translate] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
                 (actionsVisible ?? stuck)
                   ? "translate-y-0 opacity-100"
                   : "pointer-events-none translate-y-3 opacity-0"
@@ -177,12 +195,18 @@ export function DashTabs({
   )
 }
 
-/** A tab's icon, on a small tile in the same warm grey as the message bubbles. */
+/** each tab: blue underline when selected, a little narrower on a phone */
+const tabClass = "group/tab after:bg-primary max-sm:px-1.5"
+
+/**
+ * A tab's icon, on a small tile in the same warm grey as the message bubbles.
+ * Left out on a phone, where three tabs only fit by their words.
+ */
 function TabIcon({ icon }: { icon: typeof InboxIcon }) {
   return (
     <span
       aria-hidden
-      className="grid size-6 shrink-0 place-items-center rounded-md bg-[var(--paper-2)] text-muted-foreground transition-colors group-data-[active]/tab:text-primary group-aria-selected/tab:text-primary"
+      className="grid size-6 shrink-0 place-items-center rounded-md max-sm:hidden bg-[var(--paper-2)] text-muted-foreground transition-colors group-data-[active]/tab:text-primary group-aria-selected/tab:text-primary"
     >
       <HugeiconsIcon icon={icon} strokeWidth={1.75} className="size-3.5" />
     </span>

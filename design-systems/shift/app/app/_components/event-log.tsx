@@ -4,7 +4,7 @@
 // concern raised, routed and addressed, one dated row each, newest first and
 // grouped by day. Nothing here can be changed. Choose a row to open its detail
 // on the side: the full entry, the conversation behind it, and related events.
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { cn } from "cn"
 import { HugeiconsIcon } from "@hugeicons/react"
 import {
@@ -18,6 +18,7 @@ import {
   SentIcon,
   SquareLock02Icon,
 } from "@hugeicons/core-free-icons"
+import type { IconSvgElement } from "@hugeicons/react"
 
 import { Badge } from "@/components/ui/badge"
 import {
@@ -25,7 +26,17 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@/components/ui/input-group"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+} from "@/components/ui/select"
 import {
   Sheet,
   SheetContent,
@@ -33,9 +44,15 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 
 import { formatDate, languageLabel, plural } from "../_lib/data"
 import { useT } from "../_lib/i18n"
+import { setLocationFilter, useLocationFilter } from "../_lib/org"
 import {
   buildLedger,
   checkinThread,
@@ -50,7 +67,6 @@ import {
   AnswerMarks,
   RoutingNote,
   ShowMore,
-  summaryText,
   ThreadView,
   usePaged,
 } from "./record"
@@ -163,20 +179,192 @@ const KIND: Record<Kind, { icon: typeof SentIcon; tone: string }> = {
   addressed: { icon: CheckmarkCircle02Icon, tone: "text-[#16a34a]" },
 }
 
-function KindIcon({ kind, className }: { kind: Kind; className?: string }) {
-  const k = KIND[kind]
+/** The name of each kind of event, as the type tooltip and the detail say it. */
+function kindLabel(t: ReturnType<typeof useT>, k: Kind) {
+  return {
+    "check-in": t("Check-in sent", "Check-in enviado"),
+    reply: t("Reply received", "Respuesta recibida"),
+    raised: t("Concern raised", "Inquietud recibida"),
+    routed: t("Concern routed", "Inquietud redirigida"),
+    addressed: t("Concern addressed", "Inquietud atendida"),
+  }[k]
+}
+
+/** An icon tile that names its event type on hover or focus. */
+function TypeTip({
+  label,
+  className,
+  children,
+}: {
+  label: string
+  className?: string
+  children: React.ReactNode
+}) {
   return (
-    <span
+    <Tooltip>
+      <TooltipTrigger
+        render={<span />}
+        aria-label={label}
+        className={cn("cursor-default", className)}
+      >
+        {children}
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+/** The type of an event as a small round tile; with a label, it has a tooltip. */
+function KindIcon({
+  kind,
+  className,
+  label,
+}: {
+  kind: Kind
+  className?: string
+  label?: string
+}) {
+  const k = KIND[kind]
+  const tile = cn(
+    "grid size-7 shrink-0 place-items-center rounded-full bg-foreground/[0.05]",
+    k.tone,
+    className
+  )
+  const icon = (
+    <HugeiconsIcon
+      icon={k.icon}
+      strokeWidth={1.75}
       aria-hidden
-      className={cn(
-        "grid size-7 shrink-0 place-items-center rounded-full bg-foreground/[0.05]",
-        k.tone,
-        className
-      )}
-    >
-      <HugeiconsIcon icon={k.icon} strokeWidth={1.75} className="size-3.5" />
+      className="size-3.5"
+    />
+  )
+  return label ? (
+    <TypeTip label={label} className={tile}>
+      {icon}
+    </TypeTip>
+  ) : (
+    <span aria-hidden className={tile}>
+      {icon}
     </span>
   )
+}
+
+/** A note page with its corner folded, for the note behind an addressed concern. */
+const NoteIcon: IconSvgElement = [
+  ["path", { d: "M4 6C4 4.34315 5.34315 3 7 3H17C18.6569 3 20 4.34315 20 6V14L15 21H7C5.34315 21 4 19.6569 4 18V6Z", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "0" }],
+  ["path", { d: "M20 14H17C15.8954 14 15 14.8954 15 16V21", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5", key: "1" }],
+  ["path", { d: "M8 8H16", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "2" }],
+  ["path", { d: "M8 12H12", stroke: "currentColor", strokeLinecap: "round", strokeWidth: "1.5", key: "3" }],
+]
+
+/**
+ * The note an owner wrote when marking a concern addressed, opened from a small
+ * page mark beside the row title. It opens without opening the row.
+ */
+function NotePeek({ note }: { note: string }) {
+  const t = useT()
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation()
+  return (
+    <Popover>
+      <PopoverTrigger
+        nativeButton={false}
+        render={<span />}
+        aria-label={t("Show note", "Ver nota")}
+        onClick={stop}
+        className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.03] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-popup-open:text-foreground"
+      >
+        <HugeiconsIcon
+          icon={NoteIcon}
+          strokeWidth={1.75}
+          aria-hidden
+          className="size-4"
+        />
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        onClick={stop}
+        className="w-72 max-w-[calc(100vw-32px)] gap-0 p-3"
+      >
+        <p className="type-small font-medium text-foreground">
+          {t("Note", "Nota")}
+        </p>
+        <p className="mt-1 type-small whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
+          {note}
+        </p>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/**
+ * The type and payday filters: the design system's Select, so the open list
+ * looks like the rest of the prototype. Base UI shows the chosen value's label
+ * through our own span, and "" (any) is carried as a sentinel.
+ */
+const ANY = "__any"
+function FilterSelect({
+  ariaLabel,
+  value,
+  onChange,
+  options,
+}: {
+  ariaLabel: string
+  value: string
+  onChange: (value: string) => void
+  options: { value: string; label: string }[]
+}) {
+  const chosen = options.find((o) => o.value === value)
+  return (
+    <Select
+      value={value === "" ? ANY : value}
+      onValueChange={(v) => onChange(v === ANY || v == null ? "" : String(v))}
+    >
+      <SelectTrigger className="w-full" aria-label={ariaLabel}>
+        <span
+          data-slot="select-value"
+          className="flex flex-1 truncate text-left"
+        >
+          {chosen?.label ?? ""}
+        </span>
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((o) => (
+          <SelectItem key={o.value || ANY} value={o.value === "" ? ANY : o.value}>
+            {o.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
+
+/**
+ * The column heads stay in view under the dashboard's pinned tab bar while the
+ * log scrolls. The bar's top and height are measured, so the heads sit right
+ * under it (64px header + 16px band strip + the bar) at any width.
+ */
+function StickyHead(props: React.ComponentProps<"div">) {
+  const [top, setTop] = useState<number | undefined>(undefined)
+  useEffect(() => {
+    const bar = document.querySelector<HTMLElement>("[data-dash-tabs]")
+    if (!bar) return
+    const measure = () =>
+      setTop(
+        Math.round(
+          (parseFloat(getComputedStyle(bar).top) || 0) +
+            bar.getBoundingClientRect().height
+        )
+      )
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(bar)
+    window.addEventListener("resize", measure)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener("resize", measure)
+    }
+  }, [])
+  return <div {...props} style={{ ...props.style, top: top ?? 0 }} />
 }
 
 export function EventLog({
@@ -195,9 +383,13 @@ export function EventLog({
   const [query, setQuery] = useState("")
   const [openId, setOpenId] = useState<string | null>(null)
 
+  // the location chosen in the business menu narrows the record too; check-ins
+  // went to everyone, so they stay
+  const location = useLocationFilter()
   const q = query.trim().toLowerCase()
   const rows = events.filter(
     (e) =>
+      (!location || e.kind === "check-in" || e.where === location) &&
       kindsFor[filter].includes(e.kind) &&
       (!payday ||
         (e.kind === "addressed"
@@ -243,98 +435,86 @@ export function EventLog({
             <HugeiconsIcon icon={Search01Icon} strokeWidth={2} />
           </InputGroupAddon>
         </InputGroup>
-        <NativeSelect
-          className="w-full"
-          aria-label={t("Type of event", "Tipo de evento")}
+        <FilterSelect
+          ariaLabel={t("Type of event", "Tipo de evento")}
           value={filter}
-          onChange={(e) => {
-            setFilter(e.target.value as Filter)
+          onChange={(v) => {
+            setFilter(v as Filter)
             reset()
           }}
-        >
-          <NativeSelectOption value="all">
-            {t("All events", "Todos los eventos")}
-          </NativeSelectOption>
-          <NativeSelectOption value="check-ins">
-            {t("Check-ins sent", "Check-ins enviados")}
-          </NativeSelectOption>
-          <NativeSelectOption value="replies">
-            {t("Replies", "Respuestas")}
-          </NativeSelectOption>
-          <NativeSelectOption value="concerns">
-            {t("Concerns", "Inquietudes")}
-          </NativeSelectOption>
-          <NativeSelectOption value="notes">
-            {t("Addressed notes", "Notas de atención")}
-          </NativeSelectOption>
-        </NativeSelect>
-        <NativeSelect
-          className="w-full"
-          aria-label={t("Payday", "Día de pago")}
+          options={[
+            { value: "all", label: t("All events", "Todos los eventos") },
+            { value: "check-ins", label: t("Check-ins sent", "Check-ins enviados") },
+            { value: "replies", label: t("Replies", "Respuestas") },
+            { value: "concerns", label: t("Concerns", "Inquietudes") },
+            { value: "notes", label: t("Addressed notes", "Notas de atención") },
+          ]}
+        />
+        <FilterSelect
+          ariaLabel={t("Payday", "Día de pago")}
           value={payday}
-          onChange={(e) => {
-            setPayday(e.target.value)
+          onChange={(v) => {
+            setPayday(v)
             reset()
           }}
-        >
-          <NativeSelectOption value="">
-            {t("Every payday", "Todos los días de pago")}
-          </NativeSelectOption>
-          {paydays.map((p) => (
-            <NativeSelectOption key={p.iso} value={p.iso}>
-              {formatDate(p.iso)}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+          options={[
+            { value: "", label: t("Every payday", "Todos los días de pago") },
+            ...paydays.map((p) => ({ value: p.iso, label: formatDate(p.iso) })),
+          ]}
+        />
       </div>
 
-      <div className="mt-6 flex items-center justify-between gap-4 type-small text-muted-foreground">
-        <span className="tabular-nums" aria-live="polite">
-          {t(
-            plural(rows.length, "event", "events"),
-            plural(rows.length, "evento", "eventos")
-          )}
-          {filtered && (
+      {/* no count line: only a way back when the list is narrowed */}
+      {(location || filtered) && (
+        <div className="mt-4 type-small text-muted-foreground">
+          {location && (
             <>
+              {t(`${location} only`, `Solo ${location}`)}
               {" · "}
               <button
                 type="button"
                 className="text-foreground underline-offset-4 hover:underline"
-                onClick={() => {
-                  setFilter("all")
-                  setPayday("")
-                  setQuery("")
-                  reset()
-                }}
+                onClick={() => setLocationFilter("")}
               >
-                {t("Clear filters", "Quitar filtros")}
+                {t("Show all locations", "Ver todos los lugares")}
               </button>
             </>
           )}
-        </span>
-        <span className="hidden items-center gap-1.5 sm:inline-flex">
-          <HugeiconsIcon
-            icon={SquareLock02Icon}
-            strokeWidth={1.75}
-            aria-hidden
-            className="size-3.5"
-          />
-          {t("Read only", "Solo lectura")}
-        </span>
-      </div>
+          {location && filtered && " · "}
+          {filtered && (
+            <button
+              type="button"
+              className="text-foreground underline-offset-4 hover:underline"
+              onClick={() => {
+                setFilter("all")
+                setPayday("")
+                setQuery("")
+                reset()
+              }}
+            >
+              {t("Clear filters", "Quitar filtros")}
+            </button>
+          )}
+        </div>
+      )}
 
-      <div className="mt-3 overflow-hidden rounded-xl border bg-background">
-        {/* column heads */}
-        <div
+      {/* clip, not hidden, keeps the rounded corners without breaking sticky */}
+      <div
+        className="mt-4 rounded-xl border bg-background"
+        style={{ overflow: "clip" }}
+      >
+        {/* column heads, pinned under the tab bar while the log scrolls */}
+        <StickyHead
           aria-hidden
-          className="hidden grid-cols-[5.5rem_minmax(0,1fr)_minmax(0,14rem)_6.5rem_1rem] gap-4 border-b px-4 py-2.5 type-small text-muted-foreground md:grid"
+          data-records-head
+          className="sticky z-10 hidden grid-cols-[5.5rem_minmax(0,1fr)_minmax(0,14rem)_6.5rem_1rem] gap-4 border-b bg-background px-4 py-2.5 type-small text-muted-foreground md:grid"
         >
           <span>{t("Time", "Hora")}</span>
           <span>{t("Event", "Evento")}</span>
           <span>{t("Person or place", "Persona o lugar")}</span>
           <span className="text-right">{t("Entry", "Entrada")}</span>
           <span />
-        </div>
+        </StickyHead>
 
         {!filtered && (
           <DayGroup label={t("Scheduled", "Programado")}>
@@ -343,16 +523,17 @@ export function EventLog({
                 4:00 PM
               </span>
               <span className="flex min-w-0 items-center gap-3">
-                <span
-                  aria-hidden
+                <TypeTip
+                  label={t("Scheduled check-in", "Check-in programado")}
                   className="grid size-7 shrink-0 place-items-center rounded-full border border-dashed border-foreground/25 text-muted-foreground"
                 >
                   <HugeiconsIcon
                     icon={Calendar03Icon}
                     strokeWidth={1.75}
+                    aria-hidden
                     className="size-3.5"
                   />
-                </span>
+                </TypeTip>
                 <span className="min-w-0">
                   <span className="block truncate type-small font-medium">
                     {t("Next check-in", "Próximo check-in")}{" "}
@@ -449,21 +630,33 @@ function EventRow({ event: e, onOpen }: { event: LogEvent; onOpen: () => void })
         {e.time}
       </span>
       <span className="flex min-w-0 items-center gap-3">
-        <KindIcon kind={e.kind} />
+        <KindIcon kind={e.kind} label={kindLabel(t, e.kind)} />
         <span className="min-w-0">
-          <span className="block truncate type-small font-medium">
-            {e.title}
-          </span>
+          {/* a reply's marks and an addressed concern's note sit by the title */}
+          {(e.kind === "reply" && e.checkin) ||
+          (e.kind === "addressed" && e.entry) ? (
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="truncate type-small font-medium">{e.title}</span>
+              <span className="inline-flex shrink-0">
+                {e.kind === "reply" && e.checkin ? (
+                  <AnswerMarks checkin={e.checkin} />
+                ) : (
+                  e.entry && <NotePeek note={e.entry.detail} />
+                )}
+              </span>
+            </span>
+          ) : (
+            <span className="block truncate type-small font-medium">
+              {e.title}
+            </span>
+          )}
           <span className="flex min-w-0 items-center gap-2 type-small text-muted-foreground">
-            {e.kind === "reply" && e.checkin ? (
-              <>
-                <AnswerMarks checkin={e.checkin} />
-                <span className="truncate">{summaryText(e.checkin)}</span>
-              </>
+            {(e.kind === "reply" && e.checkin) ||
+            (e.kind === "addressed" && e.entry) ? (
+              // the person moves to its own column from md up
+              <span className="truncate md:hidden">{e.who}</span>
             ) : e.kind === "check-in" && e.entry ? (
               <span className="truncate">{e.entry.detail.split(". ")[0]}.</span>
-            ) : e.kind === "addressed" && e.entry ? (
-              <span className="truncate">&ldquo;{e.entry.detail}&rdquo;</span>
             ) : (
               <span className="truncate">
                 {e.kind === "routed"
@@ -514,14 +707,7 @@ function EventSheet({
   onClose: () => void
 }) {
   const t = useT()
-  const kindName = (k: Kind) =>
-    ({
-      "check-in": t("Check-in sent", "Check-in enviado"),
-      reply: t("Reply received", "Respuesta recibida"),
-      raised: t("Concern raised", "Inquietud recibida"),
-      routed: t("Concern routed", "Inquietud redirigida"),
-      addressed: t("Concern addressed", "Inquietud atendida"),
-    })[k]
+  const kindName = (k: Kind) => kindLabel(t, k)
 
   const related = e
     ? events.filter(

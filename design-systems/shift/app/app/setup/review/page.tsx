@@ -24,6 +24,7 @@ import {
   paydayText,
   plural,
   schedules,
+  upcomingCustomDates,
 } from "../../_lib/data"
 import { useT } from "../../_lib/i18n"
 import { setState, useHydrated, usePrototype } from "../../_lib/store"
@@ -49,6 +50,11 @@ export default function ReviewPage() {
   if (!ready) return null
 
   const payday = formatDate(profile.nextPayday)
+  const custom = profile.schedule === "custom"
+  const customDates = profile.customDates ?? []
+  // the paydays after the next one, for a custom schedule
+  const later = upcomingCustomDates(customDates).filter((d) => d !== profile.nextPayday)
+  const SHOWN = 4
   const byLocation = countBy(workers.map((w) => w.location))
   const byLanguage = countBy(workers.map((w) => w.language))
   const nameFor = (language: string, fallback: string) =>
@@ -97,9 +103,38 @@ export default function ReviewPage() {
             />
             <Row
               label={t("Payday schedule", "Calendario de pago")}
-              value={labelOf(schedules, profile.schedule)}
+              value={
+                custom
+                  ? `${labelOf(schedules, profile.schedule)} · ${t(
+                      plural(customDates.length, "date", "dates"),
+                      plural(customDates.length, "fecha", "fechas")
+                    )}`
+                  : labelOf(schedules, profile.schedule)
+              }
             />
             <Row label={t("Next payday", "Próximo día de pago")} value={payday} />
+            {custom && later.length > 0 && (
+              <Row
+                label={t("Then", "Después")}
+                value={
+                  <>
+                    {later.slice(0, SHOWN).map((d) => (
+                      <span key={d} className="block">
+                        {formatDate(d)}
+                      </span>
+                    ))}
+                    {later.length > SHOWN && (
+                      <span className="block text-muted-foreground">
+                        {t(
+                          `and ${plural(later.length - SHOWN, "more date", "more dates")}`,
+                          `y ${plural(later.length - SHOWN, "fecha más", "fechas más")}`
+                        )}
+                      </span>
+                    )}
+                  </>
+                }
+              />
+            )}
             <Row
               label={t("Concerns go to", "Las inquietudes van a")}
               value={
@@ -153,7 +188,7 @@ export default function ReviewPage() {
             </TabsList>
             {(["en", "es"] as const).map((lang) => (
               <TabsContent key={lang} value={lang}>
-                <div className="fs-band mt-2 rounded-xl p-4" lang={lang}>
+                <div className="mt-2 rounded-xl bg-[var(--paper-soft)] p-4 shadow-[var(--shadow-soft)]" lang={lang}>
                   <BubbleGroup>
                     {paydayText(
                       lang,

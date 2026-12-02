@@ -37,6 +37,15 @@ export const schedules: { value: Schedule; label: string; hint: string }[] = [
   schedule("biweekly", "Every two weeks", "Cada dos semanas", 26),
   schedule("semimonthly", "Twice a month", "Dos veces al mes", 24),
   schedule("monthly", "Monthly", "Mensual", 12),
+  {
+    value: "custom",
+    get label() {
+      return tr("Custom", "Personalizado")
+    },
+    get hint() {
+      return tr("Pick your payday dates", "Elige tus días de pago")
+    },
+  },
 ]
 
 // English and Spanish, then the languages the PRD names for first review.
@@ -103,13 +112,31 @@ const parseISO = (iso: string) => {
   return new Date(y, m - 1, d)
 }
 
-/** The payday before this one, going by the schedule. */
-export function previousPaydayISO(iso: string, schedule: string) {
+/**
+ * The payday before this one, going by the schedule. A custom schedule goes
+ * back through its picked dates, then in two-week steps before the first one.
+ */
+export function previousPaydayISO(iso: string, schedule: string, customDates: string[] = []) {
+  if (schedule === "custom") {
+    const earlier = customDates.filter((c) => c < iso)
+    return earlier.length ? earlier[earlier.length - 1] : addDaysISO(iso, -14)
+  }
   const d = parseISO(iso)
   if (schedule === "monthly") d.setMonth(d.getMonth() - 1)
   else d.setDate(d.getDate() - (schedule === "weekly" ? 7 : schedule === "biweekly" ? 14 : 15))
   return toISO(d)
 }
+
+/** Custom dates tidied for storage: valid, distinct, in order. */
+export const sortDates = (dates: string[]) =>
+  [...new Set(dates.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)))].sort()
+
+/** The earliest custom payday from today on, or "" when there is none. */
+export const nextCustomPayday = (dates: string[] = []) =>
+  sortDates(dates).find((d) => d >= todayISO()) ?? ""
+
+export const upcomingCustomDates = (dates: string[] = []) =>
+  sortDates(dates).filter((d) => d >= todayISO())
 
 export function addDaysISO(iso: string, n: number) {
   const d = parseISO(iso)
@@ -167,6 +194,7 @@ export type ProfileErrors = Partial<
     | "locations"
     | "schedule"
     | "nextPayday"
+    | "customDates"
     | "contactName"
     | "contactMobile"
     | "contactEmail",
@@ -201,7 +229,13 @@ export function validateProfile(p: Profile): ProfileErrors {
   if (!p.locations.length) e.locations = tr("Add at least one location.", "Agrega al menos una ubicación.")
 
   if (!p.schedule) e.schedule = tr("Choose how often you run payroll.", "Elige cada cuánto pagas la nómina.")
-  if (!p.nextPayday) e.nextPayday = tr("Choose your next payday.", "Elige tu próximo día de pago.")
+  if (p.schedule === "custom") {
+    if (!nextCustomPayday(p.customDates))
+      e.customDates = tr(
+        "Pick at least one payday, today or later.",
+        "Elige al menos un día de pago, hoy o después."
+      )
+  } else if (!p.nextPayday) e.nextPayday = tr("Choose your next payday.", "Elige tu próximo día de pago.")
   else if (p.nextPayday < todayISO())
     e.nextPayday = tr("That date has passed. Choose today or a later date.", "Esa fecha ya pasó. Elige hoy o una fecha posterior.")
 
@@ -400,6 +434,7 @@ export function sampleProfile(): Profile {
     locations: sampleLocations.map((name, i) => ({ id: `loc-${i + 1}`, name })),
     schedule: "weekly",
     nextPayday: nextFridayISO(),
+    customDates: [],
     contactName: "Elena Marsh",
     contactMobile: "(530) 555-0100",
     contactEmail: "elena@linderoverde.example",

@@ -17,7 +17,7 @@ import {
   ArrowDown01Icon,
   ArrowRight01Icon,
   Download01Icon,
-  LockIcon,
+  InformationCircleIcon,
   Route01Icon,
   Search01Icon,
 } from "@hugeicons/core-free-icons"
@@ -128,7 +128,10 @@ export function ThreadView({
           </Button>
         </p>
       )}
-      <BubbleGroup className={cn("gap-3", (heading || translated) && "mt-3")}>
+      {/* a hairline sets the messages apart from the name and translation line */}
+      <BubbleGroup
+        className={cn("gap-3", (heading || translated) && "mt-4 border-t pt-4")}
+      >
         {messages.map((m, i) => {
           if (m.from === "note")
             return (
@@ -530,27 +533,46 @@ export function answerSummary(c: Checkin) {
   }))
 }
 
-/** Three small marks, one per question: ink for yes, amber for no, hollow for no answer. */
+/**
+ * Three small marks, one per question: ink for yes, amber for no, hollow for no
+ * answer. Hover or focus a mark for its question and answer.
+ */
 export function AnswerMarks({ checkin }: { checkin: Checkin }) {
-  if (!checkin.answered)
+  const answered = checkin.answered
+  if (!answered)
     return (
       <span className="type-small text-muted-foreground">
         {answerWordNone()}
       </span>
     )
   return (
-    <span className="inline-flex gap-1" aria-hidden>
-      {checkin.answers.map((a, i) => (
-        <span
-          key={i}
-          className={cn(
-            "size-2.5 rounded-[2px]",
-            a.reply === "1" && "bg-foreground",
-            a.reply === "2" && "bg-warning",
-            !a.reply && "border border-foreground/40"
-          )}
-        />
-      ))}
+    <span className="inline-flex items-center gap-1">
+      {checkin.answers.map((a, i) => {
+        const tip = `${topicName(a.topic)}: ${answerWord(a, answered)}`
+        return (
+          <Tooltip key={i}>
+            <TooltipTrigger
+              render={<span />}
+              tabIndex={0}
+              aria-label={tip}
+              // a 3px pad widens the target without moving the marks
+              style={{ margin: -3, padding: 3 }}
+              className="inline-flex cursor-default rounded-[4px] focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              <span
+                aria-hidden
+                className={cn(
+                  "block size-2.5 rounded-[2px]",
+                  a.reply === "1" && "bg-foreground",
+                  a.reply === "2" && "bg-warning",
+                  !a.reply && "border border-foreground/40"
+                )}
+              />
+            </TooltipTrigger>
+            <TooltipContent className="max-w-72">{tip}</TooltipContent>
+          </Tooltip>
+        )
+      })}
     </span>
   )
 }
@@ -787,7 +809,7 @@ export function AddressForm({
         )}
       </Field>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        {/* what saving does; the lock holds the rest: hover or focus it to read */}
+        {/* what saving does; the info mark holds the rest: hover or focus it to read */}
         <p className="flex items-center gap-1 type-small text-muted-foreground">
           <Tooltip>
             <TooltipTrigger
@@ -796,7 +818,7 @@ export function AddressForm({
               className="-ml-2 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               <HugeiconsIcon
-                icon={LockIcon}
+                icon={InformationCircleIcon}
                 strokeWidth={1.75}
                 aria-hidden
                 className="size-4"

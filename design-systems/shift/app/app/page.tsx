@@ -2,7 +2,16 @@
 
 import { useEffect } from "react"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { ArrowRight01Icon } from "@hugeicons/core-free-icons"
+import {
+  Alert02Icon,
+  ArrowRight01Icon,
+  Calendar03Icon,
+  LeftToRightListBulletIcon,
+  Message01Icon,
+  Store01Icon,
+  UserGroupIcon,
+} from "@hugeicons/core-free-icons"
+import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
 
@@ -40,11 +49,13 @@ const actionLabel = {
   review: ["Review and turn on", "Revisar y activar"],
 } as const
 
+type Icon = typeof Store01Icon
+const willAppearIcons: Icon[] = [Calendar03Icon, Message01Icon, Alert02Icon, LeftToRightListBulletIcon]
 const willAppear = [
   ["Your next payday", "The date the next check-in goes out, and how many people get it.", "Tu próximo día de pago", "La fecha en que sale el próximo check-in y cuántas personas lo reciben."],
   ["Who answered", "How many of your crew replied, by location.", "Quién respondió", "Cuántos de tu cuadrilla respondieron, por lugar."],
   ["Concerns, each with a next step", "What needs attention and what to do about it, in plain words.", "Inquietudes, cada una con un siguiente paso", "Lo que necesita atención y qué hacer, en palabras sencillas."],
-  ["Your record", "A dated note of how each concern was addressed, and by whom.", "Tu registro", "Una nota con fecha de cómo se atendió cada inquietud, y por quién."],
+  ["Your record", "Every check-in, reply and note, dated and kept as it was. Nothing in it can be changed.", "Tu registro", "Cada check-in, respuesta y nota, con fecha y tal como quedó. Nada en él se puede cambiar."],
 ]
 
 function FirstVisit({ state }: { state: State }) {
@@ -52,6 +63,7 @@ function FirstVisit({ state }: { state: State }) {
   const t = useT()
   const step = nextStep(state)
   const people = t(plural(workers.length, "person", "people"), plural(workers.length, "persona", "personas"))
+  const rosterTone: Tone = !workers.length ? "todo" : rosterReady(state) ? "done" : "attention"
   const rosterStatus = !workers.length
     ? t("Not started", "Sin empezar")
     : rosterReady(state)
@@ -60,7 +72,8 @@ function FirstVisit({ state }: { state: State }) {
 
   return (
     <>
-      <div className="fs-band">
+      {/* the same living blue band the dashboard opens on */}
+      <div className="fs-band-blue">
         <div className="fs-wrap py-12 sm:py-20">
           <h1 className="type-heading max-w-[48rem]">
             {t("No check-ins yet.", "Aún no hay check\u2011ins.")}{" "}
@@ -74,7 +87,8 @@ function FirstVisit({ state }: { state: State }) {
           </p>
           <Button
             size="lg"
-            className="mt-8 max-sm:w-full"
+            // white on the blue band, so the one action stands out from the mesh
+            className="mt-8 bg-white text-primary hover:bg-white/90 max-sm:w-full"
             nativeButton={false}
             render={<Link href={stepHref(step)} />}
           >
@@ -102,20 +116,24 @@ function FirstVisit({ state }: { state: State }) {
       <main className="fs-wrap grid gap-x-16 gap-y-14 py-12 sm:py-16 lg:grid-cols-2">
         <section aria-labelledby="setup-steps">
           <h2 id="setup-steps" className="type-row">
-            {t("Setup", "Configuración")}
+            {t("Get started", "Para empezar")}
           </h2>
-          <ul className="mt-5 border-t">
+          <ul className="mt-5 overflow-hidden rounded-xl bg-white shadow-[var(--shadow-soft)]">
             <StepRow
               href="/app/setup/business"
               title={t("Business profile", "Perfil del negocio")}
               detail={t("Your locations, payday schedule and who hears about concerns.", "Tus lugares, el calendario de pago y quién recibe las inquietudes.")}
               status={profileSaved ? profile.name : t("Not started", "Sin empezar")}
+              tone={profileSaved ? "done" : "todo"}
+              icon={Store01Icon}
             />
             <StepRow
               href={profileSaved ? "/app/setup/workers" : undefined}
               title={t("Roster", "Lista de trabajadores")}
               detail={t("Upload a spreadsheet or add people one at a time.", "Sube una hoja de cálculo o agrega a las personas una por una.")}
               status={rosterStatus}
+              tone={rosterTone}
+              icon={UserGroupIcon}
             />
           </ul>
         </section>
@@ -124,11 +142,14 @@ function FirstVisit({ state }: { state: State }) {
           <h2 id="will-appear" className="type-row">
             {t("What will appear here", "Lo que aparecerá aquí")}
           </h2>
-          <dl className="mt-5 border-t">
-            {willAppear.map(([title, detail, titleEs, detailEs]) => (
-              <div key={title} className="border-b py-4">
-                <dt className="type-label">{t(title, titleEs)}</dt>
-                <dd className="type-small mt-0.5 text-muted-foreground">{t(detail, detailEs)}</dd>
+          <dl className="mt-5 overflow-hidden rounded-xl bg-white shadow-[var(--shadow-soft)]">
+            {willAppear.map(([title, detail, titleEs, detailEs], i) => (
+              <div key={title} className="flex gap-4 border-t px-5 py-4 first:border-t-0">
+                <IconTile icon={willAppearIcons[i]} />
+                <div className="min-w-0">
+                  <dt className="type-label">{t(title, titleEs)}</dt>
+                  <dd className="type-small mt-0.5 text-muted-foreground">{t(detail, detailEs)}</dd>
+                </div>
               </div>
             ))}
           </dl>
@@ -138,45 +159,80 @@ function FirstVisit({ state }: { state: State }) {
   )
 }
 
+type Tone = "todo" | "done" | "attention"
+
+/** A small rounded tile in the message-bubble grey, as on the dashboard tabs. */
+function IconTile({ icon }: { icon: Icon }) {
+  return (
+    <span
+      aria-hidden
+      className="grid size-8 shrink-0 place-items-center rounded-lg bg-[var(--paper-2)] text-muted-foreground"
+    >
+      <HugeiconsIcon icon={icon} strokeWidth={1.75} className="size-4" />
+    </span>
+  )
+}
+
 function StepRow({
   href,
   title,
   detail,
   status,
+  tone,
+  icon,
 }: {
   href?: string
   title: string
   detail: string
   status: string
+  tone: Tone
+  icon: Icon
 }) {
+  const chip = cn(
+    "max-w-40 truncate rounded-[4px] px-1.5 py-0.5 text-xs",
+    tone === "done" && "bg-success/12 text-success",
+    tone === "attention" && "bg-warning/14 text-warning",
+    tone === "todo" && "bg-[var(--paper-2)] text-muted-foreground"
+  )
   const body = (
     <>
+      <IconTile icon={icon} />
       <span className="min-w-0 flex-1">
         <span className="type-label block">{title}</span>
         <span className="type-small mt-0.5 block text-muted-foreground">{detail}</span>
+        {/* on a phone the status sits under the text, so the text keeps its width */}
+        <span className={cn(chip, "mt-2 inline-block sm:hidden")}>{status}</span>
       </span>
-      <span className="type-small shrink-0 text-muted-foreground">{status}</span>
-      {href && (
-        <HugeiconsIcon
-          icon={ArrowRight01Icon}
-          strokeWidth={2}
-          className="size-4 shrink-0 text-muted-foreground"
-          aria-hidden
-        />
-      )}
+      <span className={cn(chip, "shrink-0 max-sm:hidden")}>{status}</span>
+      {/* a step that can't be opened yet keeps its chevron, faded */}
+      <HugeiconsIcon
+        icon={ArrowRight01Icon}
+        strokeWidth={2}
+        className={
+          href
+            ? "size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+            : "size-4 shrink-0 text-muted-foreground opacity-50"
+        }
+        aria-hidden
+      />
     </>
   )
   return (
-    <li className="border-b">
+    <li className="border-t first:border-t-0">
       {href ? (
         <Link
           href={href}
-          className="flex items-center gap-4 py-4 hover:bg-foreground/[0.03]"
+          className="group flex items-start gap-4 px-5 py-4 transition-colors hover:bg-foreground/[0.03] sm:items-center"
         >
           {body}
         </Link>
       ) : (
-        <div className="flex items-center gap-4 py-4">{body}</div>
+        <div
+          aria-disabled
+          className="flex items-start gap-4 px-5 py-4 sm:items-center"
+        >
+          {body}
+        </div>
       )}
     </li>
   )

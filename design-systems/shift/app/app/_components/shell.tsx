@@ -1,8 +1,10 @@
 "use client"
 
+import { useEffect, useRef, useState } from "react"
 import { Link } from "../_lib/nav"
 import { useRouter } from "../_lib/nav"
 import { cn } from "cn"
+import { useTheme } from "next-themes"
 
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/toast"
@@ -14,17 +16,33 @@ import { PrototypeMark, PrototypeTip } from "./prototype-hint"
 import { HugeiconsIcon } from "@hugeicons/react"
 import {
   ArrowDown01Icon,
+  Location01Icon,
   MoreHorizontalIcon,
+  PlusSignIcon,
   RefreshIcon,
   Store01Icon,
-  UserGroupIcon,
 } from "@hugeicons/core-free-icons"
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import {
+  addSampleBusiness,
+  businessList,
+  resetOrg,
+  setLocationFilter,
+  switchBusiness,
+  useLocationFilter,
+  useOrg,
+} from "../_lib/org"
 import {
   resetState,
   useHydrated,
@@ -38,9 +56,19 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const state = usePrototype()
   const { profile, profileSaved } = state
   const t = useT()
+  const org = useOrg()
+  const businesses = businessList(org, profile.name)
+  // more than one business: a Slack-style rail of businesses down the left
+  const multi = hydrated && businesses.length > 1
 
   return (
-    <div className="fs-app flex flex-col">
+    <div
+      className={cn("fs-app flex flex-col", multi && "sm:pl-[72px]")}
+      data-rail={multi || undefined}
+    >
+      {multi && (
+        <BusinessRail businesses={businesses} active={org.active} state={state} />
+      )}
       <header className="fs-band sticky top-0 z-40 border-b">
         <div className="fs-wrap flex h-16 items-center justify-between gap-4">
           <Link
@@ -51,8 +79,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </Link>
           <div className="flex min-w-0 items-center gap-1 sm:gap-2">
             {hydrated && state.live && <PeopleSearch state={state} />}
-            {hydrated && profileSaved && <BusinessMenu name={profile.name} />}
+            {hydrated && profileSaved && (
+              <BusinessMenu
+                name={profile.name}
+                locations={profile.locations.map((l) => l.name).filter(Boolean)}
+                businesses={businesses}
+                active={org.active}
+                state={state}
+              />
+            )}
             <LanguageSwitch />
+            <DarkModeToggle />
             <PrototypeTip
               text={t(
                 "Start over is for this prototype only. It clears the sample data and won't be part of the final product.",
@@ -61,9 +98,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
             >
               <Button
                 variant="ghost"
-                className="max-sm:size-9 max-sm:px-0"
+                // with the rail taking 72px, it folds to its mark below md so
+                // the business menu keeps room for the name and its scope
+                className={cn(
+                  "max-sm:size-9 max-sm:px-0",
+                  multi && "max-md:size-11 max-md:px-0 max-sm:size-9"
+                )}
                 onClick={() => {
                   resetState()
+                  resetOrg()
                   router.push("/app")
                   toast.add({
                     title: t(
@@ -73,12 +116,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   })
                 }}
               >
-                <span className="max-sm:hidden">
+                <span className={cn("max-sm:hidden", multi && "max-md:hidden")}>
                   <PrototypeMark />
                 </span>
                 {/* on a phone: a reset mark, with the label kept for screen readers */}
-                <HugeiconsIcon icon={RefreshIcon} strokeWidth={2} aria-hidden className="size-4 sm:hidden" />
-                <span className="max-sm:sr-only">
+                <HugeiconsIcon
+                  icon={RefreshIcon}
+                  strokeWidth={2}
+                  aria-hidden
+                  className={cn("size-4 sm:hidden", multi && "sm:max-md:block")}
+                />
+                <span className={cn("max-sm:sr-only", multi && "max-md:sr-only")}>
                   {t("Start over", "Empezar de nuevo")}
                 </span>
               </Button>
@@ -176,7 +224,7 @@ function SetupProgress({ current }: { current: StepKey }) {
                 aria-hidden
                 className={cn(
                   "block h-0.5",
-                  filled ? "bg-foreground" : "bg-foreground/15"
+                  filled ? "bg-primary" : "bg-foreground/10"
                 )}
               />
               {canVisit ? (
@@ -203,7 +251,15 @@ function SetupProgress({ current }: { current: StepKey }) {
   )
 }
 
-/** The frame every setup step shares: progress, a two-tone heading, then the step. */
+/** the header's height, and how much of the band stays in view when pinned */
+const HEADER = 64
+const STRIP = 16
+
+/**
+ * The frame every setup step shares, laid out like the dashboard: the two-tone
+ * heading on the blue band, which slides up under the header until 16px of its
+ * gradient is left, then the progress pinned just below it, then the step.
+ */
 export function SetupFrame({
   current,
   bright,
@@ -215,14 +271,38 @@ export function SetupFrame({
   dim: string
   children: React.ReactNode
 }) {
+  const bandRef = useRef<HTMLDivElement>(null)
+  const [bandTop, setBandTop] = useState<number | undefined>(undefined)
+  useEffect(() => {
+    const el = bandRef.current
+    if (!el) return
+    const measure = () => setBandTop(HEADER + STRIP - el.offsetHeight)
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
   return (
     <>
-      <div className="fs-band">
-        <div className="fs-wrap pt-8 pb-10 sm:pt-10 sm:pb-12">
-          <SetupProgress current={current} />
-          <h1 className="mt-8 max-w-[44rem] type-step sm:mt-10">
+      <div
+        ref={bandRef}
+        className="fs-band-blue sticky z-20"
+        style={{ top: bandTop }}
+      >
+        <div className="fs-wrap py-10 sm:py-14">
+          <h1 className="max-w-[44rem] type-step">
             {bright} <span className="dim">{dim}</span>
           </h1>
+        </div>
+      </div>
+      <div
+        data-setup-progress
+        className="sticky z-30 bg-[var(--band)]"
+        style={{ top: HEADER + STRIP }}
+      >
+        <div className="fs-wrap pt-4 pb-3">
+          <SetupProgress current={current} />
         </div>
       </div>
       <main className="fs-wrap py-10 sm:py-14">{children}</main>
@@ -337,6 +417,73 @@ function LanguageSwitch() {
   )
 }
 
+// ---- dark mode -------------------------------------------------------------------
+
+/**
+ * Light or dark for the whole prototype: a moon in light mode, a sun in dark.
+ * The theme is only known in the browser, so until then a same-size space holds
+ * its place and the header doesn't shift. (The "d" key toggles it too.)
+ */
+function DarkModeToggle() {
+  const t = useT()
+  const { resolvedTheme, setTheme } = useTheme()
+  const mounted = useHydrated()
+  const dark = mounted && resolvedTheme === "dark"
+  const label = t("Dark mode", "Modo oscuro")
+  if (!mounted)
+    return <span aria-hidden className="size-11 shrink-0 max-sm:size-9" />
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      type="button"
+      aria-pressed={dark}
+      aria-label={label}
+      title={label}
+      onClick={() => setTheme(dark ? "light" : "dark")}
+      className="border-foreground/[0.13] hover:border-foreground/20 max-sm:size-9"
+    >
+      {dark ? (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width={24}
+          height={24}
+          viewBox="0 0 24 24"
+          fill="none"
+          aria-hidden
+          className="size-4"
+        >
+          <circle cx={12} cy={12} r={4.25} stroke="currentColor" strokeWidth={1.75} />
+          <path
+            d="M12 2.5V4M12 20V21.5M4.93 4.93L5.99 5.99M18.01 18.01L19.07 19.07M2.5 12H4M20 12H21.5M4.93 19.07L5.99 18.01M18.01 5.99L19.07 4.93"
+            stroke="currentColor"
+            strokeWidth={1.75}
+            strokeLinecap="round"
+          />
+        </svg>
+      ) : (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width={24}
+          height={24}
+          viewBox="0 0 24 24"
+          fill="none"
+          aria-hidden
+          className="size-4"
+        >
+          <path
+            d="M21.5 14.0784C20.3003 14.7189 18.9301 15.0821 17.4751 15.0821C12.7491 15.0821 8.91792 11.2509 8.91792 6.52485C8.91792 5.06986 9.28105 3.69968 9.92163 2.5C5.66765 3.49698 2.5 7.31513 2.5 11.8731C2.5 17.1899 6.8101 21.5 12.1269 21.5C16.6849 21.5 20.503 18.3324 21.5 14.0784Z"
+            stroke="currentColor"
+            strokeWidth={1.75}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      )}
+    </Button>
+  )
+}
+
 // ---- the business menu ------------------------------------------------------------
 
 /**
@@ -344,21 +491,53 @@ function LanguageSwitch() {
  * business profile live here rather than on the dashboard. On a phone the
  * name gives way to a "more" mark to save room.
  */
-function BusinessMenu({ name }: { name: string }) {
+/**
+ * The business name in the header opens what the owner is looking at: all
+ * locations or one of them (the dashboard narrows to it), then the business
+ * profile. With several businesses, a phone lists them here too, since the
+ * rail only shows on wider screens.
+ */
+function BusinessMenu({
+  name,
+  locations,
+  businesses,
+  active,
+  state,
+}: {
+  name: string
+  locations: string[]
+  businesses: { id: string; name: string }[]
+  active: string
+  state: State
+}) {
   const t = useT()
   const router = useRouter()
+  const location = useLocationFilter()
+  const scope = location && locations.includes(location) ? location : ""
+  // the trigger always says what is on screen: the business and its scope
+  const scopeLabel = scope || t("All locations", "Todos los lugares")
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
           <Button
             variant="ghost"
-            className="max-w-60 gap-1.5 border-foreground/[0.13] px-3 hover:border-foreground/20 max-sm:size-9 max-sm:px-0"
+            className="max-w-80 min-w-0 shrink gap-1.5 border-foreground/[0.13] px-3 hover:border-foreground/20 max-sm:size-9 max-sm:px-0"
           />
         }
-        aria-label={t(`${name}, business menu`, `${name}, menú del negocio`)}
+        aria-label={t(
+          `${name}, ${scopeLabel}, business menu`,
+          `${name}, ${scopeLabel}, menú del negocio`
+        )}
       >
-        <span className="truncate max-sm:sr-only">{name}</span>
+        {/* when room runs out the name truncates first (down to a few letters),
+            then the scope */}
+        <span className="flex min-w-0 items-baseline max-sm:sr-only">
+          <span className="min-w-[4ch] shrink-[100] truncate">{name}</span>
+          <span className="min-w-0 truncate pl-1 text-muted-foreground">
+            · {scopeLabel}
+          </span>
+        </span>
         <HugeiconsIcon
           icon={ArrowDown01Icon}
           strokeWidth={2}
@@ -372,16 +551,122 @@ function BusinessMenu({ name }: { name: string }) {
           className="size-5 sm:hidden"
         />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto min-w-56">
-        <DropdownMenuItem onClick={() => router.push("/app/setup/workers")}>
-          <HugeiconsIcon icon={UserGroupIcon} strokeWidth={1.75} aria-hidden />
-          {t("Edit roster", "Editar la lista")}
-        </DropdownMenuItem>
+      <DropdownMenuContent align="end" className="w-auto min-w-64">
+        {businesses.length > 1 && (
+          <DropdownMenuGroup className="sm:hidden">
+            <DropdownMenuLabel>{t("Business", "Negocio")}</DropdownMenuLabel>
+            <DropdownMenuRadioGroup
+              value={active}
+              onValueChange={(id) => switchBusiness(String(id), state)}
+            >
+              {businesses.map((b) => (
+                <DropdownMenuRadioItem key={b.id} value={b.id}>
+                  <HugeiconsIcon icon={Store01Icon} strokeWidth={1.75} aria-hidden />
+                  {b.name}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+            <DropdownMenuSeparator />
+          </DropdownMenuGroup>
+        )}
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>{t("Show", "Mostrar")}</DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            value={scope || "all"}
+            onValueChange={(v) => setLocationFilter(v === "all" ? "" : String(v))}
+          >
+            <DropdownMenuRadioItem value="all">
+              <HugeiconsIcon icon={Store01Icon} strokeWidth={1.75} aria-hidden />
+              {t("All locations", "Todos los lugares")}
+            </DropdownMenuRadioItem>
+            {locations.map((l) => (
+              <DropdownMenuRadioItem key={l} value={l}>
+                <HugeiconsIcon icon={Location01Icon} strokeWidth={1.75} aria-hidden />
+                {l}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => router.push("/app/setup/business")}>
           <HugeiconsIcon icon={Store01Icon} strokeWidth={1.75} aria-hidden />
           {t("Edit business profile", "Editar el perfil del negocio")}
         </DropdownMenuItem>
+        {businesses.length < 2 && (
+          <DropdownMenuItem onClick={() => addSampleBusiness(state)}>
+            <HugeiconsIcon icon={PlusSignIcon} strokeWidth={1.75} aria-hidden />
+            {t("Add another business", "Agregar otro negocio")}
+            <span className="ml-auto pl-3 text-xs text-muted-foreground">
+              {t("Sample", "Muestra")}
+            </span>
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+/** Two letters for a business tile: the first letters of its first two words. */
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join("") || "?"
+
+/**
+ * Like a workspace switcher: one tile per business down the left edge, the one
+ * on screen marked with a blue tile and a bar beside it. Hover or focus a tile
+ * for its name. Only shown on wider screens and when there is more than one.
+ */
+function BusinessRail({
+  businesses,
+  active,
+  state,
+}: {
+  businesses: { id: string; name: string }[]
+  active: string
+  state: State
+}) {
+  const t = useT()
+  return (
+    <nav
+      aria-label={t("Your businesses", "Tus negocios")}
+      className="fixed inset-y-0 left-0 z-50 hidden w-[72px] flex-col items-center gap-2 border-r bg-[var(--band)] py-3 sm:flex"
+    >
+      {businesses.map((b) => {
+        const on = b.id === active
+        return (
+          <Tooltip key={b.id}>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  aria-current={on ? "page" : undefined}
+                  aria-label={b.name}
+                  onClick={() => switchBusiness(b.id, state)}
+                  className={cn(
+                    "relative grid size-11 place-items-center rounded-xl text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                    on
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-[var(--paper-2)] text-foreground/70 hover:bg-foreground/[0.1] hover:text-foreground"
+                  )}
+                />
+              }
+            >
+              {on && (
+                <span
+                  aria-hidden
+                  className="absolute top-1/2 -left-[14px] h-6 w-1 -translate-y-1/2 rounded-r-full bg-primary"
+                />
+              )}
+              {initials(b.name)}
+            </TooltipTrigger>
+            <TooltipContent side="right">{b.name}</TooltipContent>
+          </Tooltip>
+        )
+      })}
+    </nav>
   )
 }

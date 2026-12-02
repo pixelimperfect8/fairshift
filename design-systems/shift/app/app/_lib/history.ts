@@ -34,11 +34,12 @@ export function buildHistory(state: State): { paydays: PaydayResult[]; concerns:
   const total = workers.length
 
   // the most recent payday that has already happened, then the ones before it
-  let last = previousPaydayISO(profile.nextPayday, profile.schedule)
-  while (last > today) last = previousPaydayISO(last, profile.schedule)
+  const custom = profile.customDates ?? []
+  const before = (iso: string) => previousPaydayISO(iso, profile.schedule, custom)
+  let last = before(profile.nextPayday || today)
+  while (last > today) last = before(last)
   const dates = [last]
-  while (dates.length < PAYDAYS)
-    dates.push(previousPaydayISO(dates[dates.length - 1], profile.schedule))
+  while (dates.length < PAYDAYS) dates.push(before(dates[dates.length - 1]))
 
   const crews = profile.locations
     .map((l) => ({
