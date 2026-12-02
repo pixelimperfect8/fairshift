@@ -18,6 +18,8 @@ import {
 import { newId, setState, type State } from "./store"
 
 type Business = { id: string; name: string }
+/** a business as the rail and menu list it: live once its check-ins are on */
+export type BusinessEntry = Business & { live: boolean }
 type Org = {
   /** the business on screen; its state is the live prototype state */
   active: string
@@ -26,6 +28,8 @@ type Org = {
   saved: Record<string, State>
   /** "" = all locations */
   location: string
+  /** a new business that copied its settings, by id: the business it copied */
+  copiedFrom?: Record<string, string>
 }
 
 const KEY = "fairshift-org-v1"
@@ -88,11 +92,85 @@ export function setLocationFilter(location: string) {
  * The businesses to list in the sidebar. With only one, there is no sidebar;
  * the current business always appears, named from its live profile.
  */
-export function businessList(o: Org, currentName: string): Business[] {
-  if (!o.businesses.length) return [{ id: o.active, name: currentName }]
+export function businessList(o: Org, current: State): BusinessEntry[] {
+  const fallback = (n: string) => n || "New business"
+  const name = current?.profile?.name ?? ""
+  if (!o.businesses.length)
+    return [{ id: o.active, name: fallback(name), live: !!current?.live }]
   return o.businesses.map((b) =>
-    b.id === o.active ? { ...b, name: currentName || b.name } : b
+    b.id === o.active
+      ? { ...b, name: fallback(name || b.name), live: !!current?.live }
+      : { ...b, name: fallback(o.saved[b.id]?.profile?.name || b.name), live: !!o.saved[b.id]?.live }
   )
+}
+
+/**
+ * Start another business. It opens straight into setup; with copySettings, the
+ * payday schedule and who hears about concerns come over from the business on
+ * screen (locations and roster always start empty, since they belong to one
+ * place).
+ */
+export function addBusiness(
+  current: State,
+  { name, copySettings }: { name: string; copySettings: boolean }
+) {
+  load()
+  const p = current.profile
+  const today = new Date().toISOString().slice(0, 10)
+  const state: State = {
+    profile: {
+      name: name.trim(),
+      industry: copySettings ? p.industry : "",
+      locations: [{ id: newId(), name: "" }],
+      schedule: copySettings ? p.schedule : "",
+      nextPayday: copySettings && p.nextPayday >= today ? p.nextPayday : "",
+      customDates: copySettings ? (p.customDates ?? []).filter((d) => d >= today) : [],
+      contactName: copySettings ? p.contactName : "",
+      contactMobile: copySettings ? p.contactMobile : "",
+      contactEmail: copySettings ? p.contactEmail : "",
+    },
+    profileSaved: false,
+    workers: [],
+    live: false,
+    sampleAddressed: false,
+    addressed: {},
+  }
+  const id = newId()
+  const businesses = [
+    ...(org.businesses.length ? org.businesses : [{ id: org.active, name: p.name }]),
+    { id, name: state.profile.name },
+  ]
+  save({ ...org, businesses, saved: { ...org.saved, [id]: state }, copiedFrom: copySettings ? { ...org.copiedFrom, [id]: p.name } : org.copiedFrom })
+  switchBusiness(id, current)
+}
+
+/** Where a business copied its settings from, if it did (for the setup note). */
+export function copiedFromName(o: Org) {
+  return o.copiedFrom?.[o.active] ?? ""
+}
+
+/**
+ * Remove a business that never went live. If it is the one on screen, the
+ * owner lands on the first business still there.
+ */
+export function removeBusiness(id: string) {
+  load()
+  const rest = org.businesses.filter((b) => b.id !== id)
+  if (!rest.length) return
+  if (id === org.active) {
+    const to = rest[0].id
+    const target = org.saved[to]
+    if (!target) return
+    const saved = { ...org.saved }
+    delete saved[to]
+    delete saved[id]
+    save({ ...org, active: to, businesses: rest.length > 1 ? rest : [], saved, location: "" })
+    setState(() => target)
+  } else {
+    const saved = { ...org.saved }
+    delete saved[id]
+    save({ ...org, businesses: rest.length > 1 ? rest : [], saved })
+  }
 }
 
 /** Save the business on screen (its live state), then bring another one up. */

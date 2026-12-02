@@ -3,7 +3,7 @@
 import { useRef, useState } from "react"
 import { useRouter } from "../../_lib/nav"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { Add01Icon, Cancel01Icon } from "@hugeicons/core-free-icons"
+import { Add01Icon, Cancel01Icon, InformationCircleIcon } from "@hugeicons/core-free-icons"
 import { enUS, es } from "react-day-picker/locale"
 
 import { Button } from "@/components/ui/button"
@@ -45,6 +45,7 @@ import {
   validateProfile,
 } from "../../_lib/data"
 import { useLang, useT } from "../../_lib/i18n"
+import { businessList, copiedFromName, removeBusiness, useOrg } from "../../_lib/org"
 import {
   newId,
   setState,
@@ -55,7 +56,13 @@ import {
 
 export default function BusinessProfilePage() {
   const router = useRouter()
-  const { profile, profileSaved } = usePrototype()
+  const current = usePrototype()
+  const { profile, profileSaved } = current
+  // a second (or later) business still in setup: it can be removed from here,
+  // and says where its settings were copied from
+  const org = useOrg()
+  const settingUp = businessList(org, current).length > 1 && !current.live
+  const copiedFrom = copiedFromName(org)
   const [tried, setTried] = useState(false)
   const formRef = useRef<HTMLFormElement>(null)
   const t = useT()
@@ -123,14 +130,27 @@ export default function BusinessProfilePage() {
   return (
     <SetupFrame
       current="business"
-      bright={t("Tell us about your business.", "Cuéntanos sobre tu negocio.")}
+      bright={
+        settingUp && profile.name
+          ? t(`Set up ${profile.name}.`, `Configura ${profile.name}.`)
+          : t("Tell us about your business.", "Cuéntanos sobre tu negocio.")
+      }
       dim={t(
         "It takes a few minutes, and you can change any of it later.",
         "Toma unos minutos, y puedes cambiar todo después."
       )}
     >
       <form ref={formRef} onSubmit={submit} noValidate className="max-w-[40rem]">
-        {!profileSaved && (
+        {!profileSaved && copiedFrom && (
+          <p className="mb-10 flex items-start gap-3 rounded-xl bg-white px-5 py-4 type-small text-muted-foreground shadow-[var(--shadow-soft)]">
+            <HugeiconsIcon icon={InformationCircleIcon} strokeWidth={1.75} aria-hidden className="mt-0.5 size-4 shrink-0" />
+            {t(
+              `Copied the payday schedule and who hears about concerns from ${copiedFrom}. Add this business’s own locations below.`,
+              `Copiamos el calendario de pago y quién recibe las inquietudes de ${copiedFrom}. Agrega abajo los lugares de este negocio.`
+            )}
+          </p>
+        )}
+        {!profileSaved && !copiedFrom && (
           <div className="mb-10 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white shadow-[var(--shadow-soft)] px-5 py-4">
             <p className="type-small text-muted-foreground">
               {t(
@@ -406,7 +426,19 @@ export default function BusinessProfilePage() {
           </FieldSet>
         </FieldGroup>
 
-        <StepActions back={{ href: "/app", label: t("Back to dashboard", "Volver al panel") }}>
+        <StepActions
+          back={
+            settingUp
+              ? {
+                  label: t("Remove this business", "Quitar este negocio"),
+                  onClick: () => {
+                    removeBusiness(org.active)
+                    router.push("/app")
+                  },
+                }
+              : { href: "/app", label: t("Back to dashboard", "Volver al panel") }
+          }
+        >
           <Button type="submit">{t("Save and continue", "Guardar y continuar")}</Button>
         </StepActions>
       </form>

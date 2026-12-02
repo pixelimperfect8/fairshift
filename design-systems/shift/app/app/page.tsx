@@ -20,6 +20,7 @@ import { loadSampleDashboard } from "./_components/dashboard-shared"
 import { nextStep, rosterReady, stepHref } from "./_components/shell"
 import { plural } from "./_lib/data"
 import { useT } from "./_lib/i18n"
+import { businessList, removeBusiness, useOrg } from "./_lib/org"
 import { Link, SINGLE, useScreen } from "./_lib/nav"
 import { usePrototype, type State } from "./_lib/store"
 import BusinessProfilePage from "./setup/business/page"
@@ -62,6 +63,9 @@ function FirstVisit({ state }: { state: State }) {
   const { profile, profileSaved, workers } = state
   const t = useT()
   const step = nextStep(state)
+  // a later business still in setup offers a way back out instead of the sample
+  const org = useOrg()
+  const settingUp = businessList(org, state).length > 1 && !state.live
   const people = t(plural(workers.length, "person", "people"), plural(workers.length, "persona", "personas"))
   const rosterTone: Tone = !workers.length ? "todo" : rosterReady(state) ? "done" : "attention"
   const rosterStatus = !workers.length
@@ -94,22 +98,35 @@ function FirstVisit({ state }: { state: State }) {
           >
             {t(actionLabel[step][0], actionLabel[step][1])}
           </Button>
-          {/* prototype only: a way past setup for anyone reviewing the dashboard */}
-          <div className="mt-6 flex flex-wrap items-center gap-x-1 gap-y-2">
-            <span className="type-small text-muted-foreground">
-              {t(
-                "Reviewing the dashboard? Skip setup and see it with the sample farm:",
-                "¿Revisando el panel? Sáltate la configuración y míralo con la granja de muestra:"
-              )}
-            </span>
+          {settingUp ? (
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => loadSampleDashboard()}
+              className="mt-6 text-[var(--muted-foreground)] hover:text-foreground"
+              onClick={() => removeBusiness(org.active)}
             >
-              {t("See the dashboard", "Ver el panel")}
+              {t("Remove this business", "Quitar este negocio")}
             </Button>
-          </div>
+          ) : (
+            <>
+            {/* prototype only: a way past setup for anyone reviewing the dashboard */}
+            <div className="mt-6 flex flex-wrap items-center gap-x-1 gap-y-2">
+              <span className="type-small text-muted-foreground">
+                {t(
+                  "Reviewing the dashboard? Skip setup and see it with the sample farm:",
+                  "¿Revisando el panel? Sáltate la configuración y míralo con la granja de muestra:"
+                )}
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => loadSampleDashboard()}
+              >
+                {t("See the dashboard", "Ver el panel")}
+              </Button>
+            </div>
+              </>
+          )}
         </div>
       </div>
 

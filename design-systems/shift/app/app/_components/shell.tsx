@@ -34,14 +34,15 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { AddBusinessDialog } from "./add-business"
 import {
-  addSampleBusiness,
   businessList,
   resetOrg,
   setLocationFilter,
   switchBusiness,
   useLocationFilter,
   useOrg,
+  type BusinessEntry,
 } from "../_lib/org"
 import {
   resetState,
@@ -57,7 +58,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const { profile, profileSaved } = state
   const t = useT()
   const org = useOrg()
-  const businesses = businessList(org, profile.name)
+  const businesses = businessList(org, state)
+  const [adding, setAdding] = useState(false)
   // more than one business: a Slack-style rail of businesses down the left
   const multi = hydrated && businesses.length > 1
 
@@ -67,7 +69,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
       data-rail={multi || undefined}
     >
       {multi && (
-        <BusinessRail businesses={businesses} active={org.active} state={state} />
+        <BusinessRail
+          businesses={businesses}
+          active={org.active}
+          state={state}
+          onAdd={() => setAdding(true)}
+        />
+      )}
+      {hydrated && (
+        <AddBusinessDialog open={adding} onOpenChange={setAdding} state={state} />
       )}
       <header className="fs-band sticky top-0 z-40 border-b">
         <div className="fs-wrap flex h-16 items-center justify-between gap-4">
@@ -86,6 +96,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 businesses={businesses}
                 active={org.active}
                 state={state}
+                onAdd={() => setAdding(true)}
               />
             )}
             <LanguageSwitch />
@@ -503,12 +514,14 @@ function BusinessMenu({
   businesses,
   active,
   state,
+  onAdd,
 }: {
   name: string
   locations: string[]
-  businesses: { id: string; name: string }[]
+  businesses: BusinessEntry[]
   active: string
   state: State
+  onAdd: () => void
 }) {
   const t = useT()
   const router = useRouter()
@@ -593,15 +606,10 @@ function BusinessMenu({
           <HugeiconsIcon icon={Store01Icon} strokeWidth={1.75} aria-hidden />
           {t("Edit business profile", "Editar el perfil del negocio")}
         </DropdownMenuItem>
-        {businesses.length < 2 && (
-          <DropdownMenuItem onClick={() => addSampleBusiness(state)}>
-            <HugeiconsIcon icon={PlusSignIcon} strokeWidth={1.75} aria-hidden />
-            {t("Add another business", "Agregar otro negocio")}
-            <span className="ml-auto pl-3 text-xs text-muted-foreground">
-              {t("Sample", "Muestra")}
-            </span>
-          </DropdownMenuItem>
-        )}
+        <DropdownMenuItem onClick={onAdd}>
+          <HugeiconsIcon icon={PlusSignIcon} strokeWidth={1.75} aria-hidden />
+          {t("Add a business", "Agregar un negocio")}
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -625,10 +633,12 @@ function BusinessRail({
   businesses,
   active,
   state,
+  onAdd,
 }: {
-  businesses: { id: string; name: string }[]
+  businesses: BusinessEntry[]
   active: string
   state: State
+  onAdd: () => void
 }) {
   const t = useT()
   return (
@@ -645,13 +655,21 @@ function BusinessRail({
                 <button
                   type="button"
                   aria-current={on ? "page" : undefined}
-                  aria-label={b.name}
+                  aria-label={b.live ? b.name : t(`${b.name}, setting up`, `${b.name}, en configuración`)}
                   onClick={() => switchBusiness(b.id, state)}
                   className={cn(
                     "relative grid size-11 place-items-center rounded-xl text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
-                    on
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-[var(--paper-2)] text-foreground/70 hover:bg-foreground/[0.1] hover:text-foreground"
+                    // a business still in setup is a dashed outline until it goes live
+                    !b.live
+                      ? cn(
+                          "border border-dashed",
+                          on
+                            ? "border-primary bg-primary/[0.08] text-primary"
+                            : "border-foreground/25 text-foreground/60 hover:bg-foreground/[0.05]"
+                        )
+                      : on
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-[var(--paper-2)] text-foreground/70 hover:bg-foreground/[0.1] hover:text-foreground"
                   )}
                 />
               }
@@ -664,10 +682,27 @@ function BusinessRail({
               )}
               {initials(b.name)}
             </TooltipTrigger>
-            <TooltipContent side="right">{b.name}</TooltipContent>
+            <TooltipContent side="right">
+              {b.live ? b.name : t(`${b.name} · setting up`, `${b.name} · en configuración`)}
+            </TooltipContent>
           </Tooltip>
         )
       })}
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <button
+              type="button"
+              aria-label={t("Add a business", "Agregar un negocio")}
+              onClick={onAdd}
+              className="mt-1 grid size-11 place-items-center rounded-xl border border-dashed border-foreground/20 text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            />
+          }
+        >
+          <HugeiconsIcon icon={PlusSignIcon} strokeWidth={1.75} aria-hidden className="size-5" />
+        </TooltipTrigger>
+        <TooltipContent side="right">{t("Add a business", "Agregar un negocio")}</TooltipContent>
+      </Tooltip>
     </nav>
   )
 }
