@@ -530,14 +530,15 @@ function BusinessMenu({
           `${name}, ${scopeLabel}, menú del negocio`
         )}
       >
-        {/* when room runs out the name truncates first (down to a few letters),
-            then the scope */}
-        <span className="flex min-w-0 items-baseline max-sm:sr-only">
-          <span className="min-w-[4ch] shrink-[100] truncate">{name}</span>
-          <span className="min-w-0 truncate pl-1 text-muted-foreground">
-            · {scopeLabel}
-          </span>
-        </span>
+        {/* the trigger names the scope only; the business shows in the band
+            above and, with several, in the rail */}
+        <HugeiconsIcon
+          icon={scope ? Location01Icon : Store01Icon}
+          strokeWidth={1.75}
+          aria-hidden
+          className="size-4 opacity-60 max-sm:hidden"
+        />
+        <span className="min-w-0 truncate max-sm:sr-only">{scopeLabel}</span>
         <HugeiconsIcon
           icon={ArrowDown01Icon}
           strokeWidth={2}
