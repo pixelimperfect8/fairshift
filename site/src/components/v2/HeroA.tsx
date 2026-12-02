@@ -13,7 +13,7 @@ import { TwoTone } from "@/components/v2/Type";
 // frames rise at different speeds and each picture slides inside its frame.
 export default function HeroA() {
   const still = useStill();
-  const { site, v2, v3 } = useCopy();
+  const { site, v2, v3, ui } = useCopy();
   const h = { ...v3.hero, shots: v2a.hero.shots };
   const ref = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
@@ -52,7 +52,7 @@ export default function HeroA() {
             <motion.div className="absolute inset-x-0 -inset-y-[8%]" style={still ? undefined : { y: inner }}>
               <Photo id={s.photo} alt={s.alt} eager sizes="34vw" className={still ? "" : "kenburns"} />
             </motion.div>
-            <figcaption className="absolute bottom-3 left-3 hidden rounded-md bg-white/85 px-2.5 py-1 text-[0.85rem] font-medium text-ink backdrop-blur-md sm:block">{s.label}</figcaption>
+            <figcaption className="absolute bottom-3 left-3 hidden rounded-md bg-white/85 px-2.5 py-1 text-[0.85rem] font-medium text-ink backdrop-blur-md sm:block">{ui.shots[i] ?? s.label}</figcaption>
           </motion.figure>
         ))}
       </div>

@@ -17,7 +17,33 @@ export const baseHeads = {
   faq: { bright: "Straight", dim: "answers." },
 };
 
-export const baseCopy = { faq, features, footer, math, nav, pricing, promises, site, stats, v2, v3, who, heads: baseHeads };
+/** Short labels the components show: buttons, tags and screen-reader names. */
+export const baseUi = {
+  demo: "Book a demo",
+  never: "Never",
+  source: "Source",
+  home: "FairShift home",
+  openMenu: "Open menu",
+  closeMenu: "Close menu",
+  languages: "Works in the language your team speaks",
+  shots: ["Kitchen crews", "Field crews", "Drivers and couriers"],
+};
+
+/** The section for government agencies (shown in version 2-A). */
+export const baseGov = {
+  bright: "Every worker,",
+  dim: "heard on payday.",
+  body: "One simple text gives every employee a way to speak up, and gives your agency a record of every concern and how it was handled.",
+  cta: "Talk to us",
+  points: [
+    { title: "It reaches everyone", body: "The same short text goes to every employee, not only the ones who already speak up." },
+    { title: "Every question is optional", body: "No one has to answer, and answering never changes what someone is paid." },
+    { title: "Every answer is on record", body: "Each concern and how it was handled, with the date, ready when you need to show follow through." },
+    { title: "Set up with your own teams", body: "A written data policy before the first text, and no questions about unions or organizing, ever." },
+  ],
+};
+
+export const baseCopy = { faq, features, footer, math, nav, pricing, promises, site, stats, v2, v3, who, heads: baseHeads, ui: baseUi, gov: baseGov };
 export type Copy = typeof baseCopy;
 
 const LWDA = "California Labor and Workforce Development Agency, 2026";
@@ -31,8 +57,14 @@ export const copyA: Copy = {
 
   site: { ...site, tagline: "A simple payday check-in for your team" },
 
-  // the penalty calculator is left out of this version, so its link goes too
-  nav: nav.filter((n) => n.href !== "#math"),
+  // The penalty calculator is left out of this version, and pricing is hidden
+  // while the numbers are still a proposal, so neither has a link.
+  nav: [
+    { label: "How it works", href: "#how" },
+    { label: "Who it's for", href: "#who" },
+    { label: "Government", href: "#agencies" },
+    { label: "Questions", href: "#faq" },
+  ],
 
   heads: {
     ...baseHeads,
@@ -55,7 +87,7 @@ export const copyA: Copy = {
     hero: {
       bright: "Hear about pay problems on payday,",
       dim: "not in a claim.",
-      body: "FairShift texts your crew a few optional questions each payday, flags anything that needs attention, and keeps a dated record of how you addressed it.",
+      body: "FairShift texts your crew a few optional questions each payday, tells you when something needs attention, and keeps a dated record of how you addressed it.",
     },
     statement: {
       bright: "Most pay problems start small.",
@@ -118,13 +150,7 @@ export const copyA: Copy = {
         body: "A text on payday, in English or Spanish. Every question is optional, it's separate from your check, and someone actually reads it.",
         points: ["No app and no login", "Reply 1 or 2, or send a message", "Answering never changes what you're paid", "Reply STOP to opt out any time"],
       },
-      {
-        key: "public",
-        label: "Government agencies",
-        title: "A voice for every worker, and a record of every answer.",
-        body: "Every employee gets the same easy way to speak up, and your agency gets a record of every concern and how it was handled.",
-        points: ["Reaches every worker, not only the loudest", "Every question is optional", "No questions about unions or organizing, ever", "A written data policy before the first text"],
-      },
+      // government agencies have their own section (`gov`), not a row here
     ],
   },
 
@@ -173,9 +199,9 @@ export const copyA: Copy = {
     ...footer,
     blurb: "A simple payday check-in for your team. California first.",
     columns: [
-      { title: "Product", links: [{ label: "How it works", href: "#how" }, { label: "Pricing", href: "#pricing" }] },
-      { title: "For", links: [{ label: "Employers", href: "#who" }, { label: "Workers", href: "#who" }, { label: "Government agencies", href: "#who" }] },
-      { title: "Company", links: [{ label: "Questions", href: "#faq" }, { label: "Book a demo", href: "#demo" }] },
+      { title: "Product", links: [{ label: "How it works", href: "#how" }, { label: "Questions", href: "#faq" }] },
+      { title: "For", links: [{ label: "Employers", href: "#who" }, { label: "Workers", href: "#who" }, { label: "Government agencies", href: "#agencies" }] },
+      { title: "Company", links: [{ label: "Book a demo", href: "#demo" }] },
     ],
     sources: `Figures: ${LWDA}, and ${AUDITOR}.`,
   },
