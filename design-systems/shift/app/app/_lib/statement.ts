@@ -410,7 +410,7 @@ function compose(
           checkin: c,
         })
       }
-    } else if (e.concernId && ids.has(e.concernId) && e.kind !== "check-in" && e.kind !== "exported" && e.kind !== "consent") {
+    } else if (e.concernId && ids.has(e.concernId) && e.kind !== "check-in" && e.kind !== "exported" && e.kind !== "consent" && e.kind !== "payroll") {
       const c = sConcerns.find((x) => x.id === e.concernId)!
       const names = c.people.map((p) => p.name).join(tr(" and ", " y "))
       log.push(

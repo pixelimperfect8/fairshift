@@ -7,6 +7,7 @@ import { addDaysISO, formatDate, todayISO } from "./data"
 import { getLang, tr } from "./i18n"
 import { buildHistory, type Concern } from "./history"
 import type { State, Worker } from "./store"
+import { payrollEntries } from "./payroll"
 import { applyConsent, consentEntries, withRemoved, type ConsentEntry } from "./consent"
 import {
   answeredLine,
@@ -368,7 +369,7 @@ export const buildDetails = (state: State) => buildRecordData(state)
 
 // ---- the ledger ---------------------------------------------------------------
 
-export type EntryKind = "check-in" | "raised" | "routed" | "addressed" | "exported" | "consent"
+export type EntryKind = "check-in" | "raised" | "routed" | "addressed" | "exported" | "consent" | "payroll"
 
 export type Entry = Partial<Pick<ConsentEntry, "person" | "consent" | "people">> & {
   /** in the order written, starting at 1; never reused */
@@ -394,6 +395,7 @@ const entryLabel: Record<EntryKind, Line> = {
   addressed: { en: "Addressed", es: "Atendida" },
   exported: { en: "Exported", es: "Exportado" },
   consent: { en: "Consent", es: "Consentimiento" },
+  payroll: { en: "Payroll", es: "Nómina" },
 }
 export const kindLabel = (k: EntryKind) => tr(entryLabel[k].en, entryLabel[k].es)
 
@@ -478,11 +480,14 @@ export function buildLedger(state: State) {
       statement: x.statement,
     })
 
+  // payroll connected, synced with changes, disconnected (payroll.ts)
+  for (const x of payrollEntries(state)) raw.push({ ...x, kind: "payroll" })
+
   const minutes = (t: string) => {
     const [, h, m, ap] = t.match(/(\d+):(\d+) (AM|PM)/) ?? ["", "0", "0", "AM"]
     return ((+h % 12) + (ap === "PM" ? 12 : 0)) * 60 + +m
   }
-  const order: EntryKind[] = ["check-in", "raised", "routed", "addressed", "exported", "consent"]
+  const order: EntryKind[] = ["check-in", "raised", "routed", "addressed", "exported", "payroll", "consent"]
   const sorted = raw.sort(
     (a, b) =>
       a.date.localeCompare(b.date) ||

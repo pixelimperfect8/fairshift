@@ -16,12 +16,20 @@ import {
   useRosterIssues,
   useRosterUpload,
 } from "../../_components/roster"
+import {
+  FinchConnect,
+  PayrollChoice,
+  PayrollImport,
+  PayrollStatus,
+  providerOf,
+} from "../../_components/payroll-connect"
+import type { Provider } from "../../_lib/payroll"
 import { SetupFrame, StepActions } from "../../_components/shell"
 import { plural } from "../../_lib/data"
 import { useT } from "../../_lib/i18n"
 import { useHydrated, usePrototype, type Worker } from "../../_lib/store"
 
-type View = "upload" | "map" | "preview" | null // null: roster if there is one, else the two ways in
+type View = "upload" | "map" | "preview" | "payroll" | null // null: roster if there is one, else the ways in
 
 export default function WorkersPage() {
   const router = useRouter()
@@ -40,6 +48,10 @@ export default function WorkersPage() {
   const [editing, setEditing] = useState<Worker | "new" | null>(null)
   const [removing, setRemoving] = useState<Worker | null>(null)
   const [blocked, setBlocked] = useState(false)
+  // connecting payroll through Finch, then choosing who comes in (payroll-connect.tsx)
+  const [connecting, setConnecting] = useState(false)
+  const [provider, setProvider] = useState<Provider | null>(null)
+  const payrollProvider = provider ?? providerOf(state)
 
   useEffect(() => {
     if (hydrated && !profileSaved) router.replace("/app/setup/business")
@@ -72,13 +84,22 @@ export default function WorkersPage() {
       current="workers"
       bright={t("Add your workers.", "Agrega a tus trabajadores.")}
       dim={t(
-        "Upload a spreadsheet, or add one person at a time.",
-        "Sube una hoja de cálculo o agrega una persona a la vez."
+        "Connect payroll, upload a spreadsheet, or add one person at a time.",
+        "Conecta tu nómina, sube una hoja de cálculo o agrega una persona a la vez."
       )}
     >
       {screen === "upload" && (
         <div className="max-w-[44rem]">
-          <UploadChoices upload={upload} onAddOne={() => setEditing("new")} />
+          <UploadChoices
+            upload={upload}
+            onAddOne={() => setEditing("new")}
+            lead={
+              <PayrollChoice
+                onConnect={() => setConnecting(true)}
+                onImport={() => setView("payroll")}
+              />
+            }
+          />
 
           <StepActions
             back={
@@ -131,8 +152,18 @@ export default function WorkersPage() {
         </div>
       )}
 
+      {screen === "payroll" && payrollProvider && (
+        <PayrollImport
+          provider={payrollProvider}
+          onDone={() => setView(null)}
+          onCancel={() => setView(null)}
+          actions={(a) => <StepActions back={a.back}>{a.next}</StepActions>}
+        />
+      )}
+
       {screen === "roster" && (
         <div>
+          <PayrollStatus onConnect={() => setConnecting(true)} onImport={() => setView("payroll")} />
           <RosterList
             workers={workers}
             locations={locations}
@@ -172,6 +203,17 @@ export default function WorkersPage() {
           </StepActions>
         </div>
       )}
+
+      <FinchConnect
+        open={connecting}
+        onClose={() => setConnecting(false)}
+        onConnected={(p) => {
+          setProvider(p)
+          setConnecting(false)
+          setView("payroll")
+        }}
+        onUploadInstead={() => setView("upload")}
+      />
 
       <RosterDialogs
         editing={editing}

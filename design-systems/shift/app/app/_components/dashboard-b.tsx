@@ -30,6 +30,8 @@ import {
 import { accessFor } from "../_lib/access"
 import { activeMembers, displayName, joinNames, teamOf } from "../_lib/team"
 import { InviteNudge, TeamRouting } from "./team-parts"
+import { FinchConnect, PayrollChoice, PayrollImport, PayrollStatus, providerOf } from "./payroll-connect"
+import type { Provider } from "../_lib/payroll"
 
 /**
  * The set-up dashboard: what needs you first, as a list to work through with one concern
@@ -278,7 +280,7 @@ export function DashboardB({ state }: { state: State }) {
 
 // ---- the Roster tab -------------------------------------------------------------
 
-type RosterStep = "list" | "upload" | "map" | "preview"
+type RosterStep = "list" | "upload" | "map" | "preview" | "payroll"
 
 /**
  * The live roster, to keep up to date after setup: the same list, dialogs and
@@ -337,11 +339,16 @@ function RosterTab({
     onImported: () => go("list"),
   })
   const importLabel = useImportLabel(upload.preview.length)
+  // connecting payroll through Finch, then choosing who comes in (payroll-connect.tsx)
+  const [connecting, setConnecting] = useState(false)
+  const [provider, setProvider] = useState<Provider | null>(null)
+  const payrollProvider = provider ?? providerOf(state)
 
   // a step that lost its file (the tab was left and come back to) starts over,
   // and an empty roster opens on the ways in, as setup does
   const shown =
     ((step === "map" || step === "preview") && !(upload.sheet && upload.mapping)) ||
+    (step === "payroll" && !payrollProvider) ||
     (step === "list" && !workers.length) ||
     (readOnly && step !== "list")
       ? readOnly
@@ -365,6 +372,7 @@ function RosterTab({
               )}
             </p>
           )}
+          <PayrollStatus onConnect={() => setConnecting(true)} onImport={() => go("payroll")} />
           <RosterList
             workers={workers.filter((w) => (!only || w.location === only) && visible(w))}
             locations={locations}
@@ -381,7 +389,11 @@ function RosterTab({
 
       {shown === "upload" && (
         <div className="max-w-[44rem]">
-          <UploadChoices upload={upload} onAddOne={onAdd} />
+          <UploadChoices
+            upload={upload}
+            onAddOne={onAdd}
+            lead={<PayrollChoice onConnect={() => setConnecting(true)} onImport={() => go("payroll")} />}
+          />
           {workers.length > 0 && (
             <StepButtons
               back={{
@@ -392,6 +404,27 @@ function RosterTab({
           )}
         </div>
       )}
+
+      {shown === "payroll" && payrollProvider && (
+        <PayrollImport
+          provider={payrollProvider}
+          onDone={() => go("list")}
+          onCancel={() => go(workers.length ? "list" : "upload")}
+          onStep={() => go("payroll")}
+          actions={(a) => <StepButtons back={a.back}>{a.next}</StepButtons>}
+        />
+      )}
+
+      <FinchConnect
+        open={connecting}
+        onClose={() => setConnecting(false)}
+        onConnected={(p) => {
+          setProvider(p)
+          setConnecting(false)
+          go("payroll")
+        }}
+        onUploadInstead={() => go("upload")}
+      />
 
       {shown === "map" && (
         <div className="max-w-[44rem]">
