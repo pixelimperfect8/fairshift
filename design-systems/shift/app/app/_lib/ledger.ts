@@ -23,7 +23,7 @@ import {
 // ---- questions ----------------------------------------------------------------
 
 export type { Topic, Reply } from "./questions"
-export { topicName } from "./questions"
+export { topicName, ASK } from "./questions"
 
 const FOLLOW_UP: Line = {
   es: "¿Qué pasó? Puedes contestar con tus palabras, o saltar esta pregunta.",
@@ -345,7 +345,10 @@ export function buildRecordData(state: State) {
       namesManager,
       sentTo: owner,
       addressedAt: c.addressedOn
-        ? (addressed[c.id]?.at ?? `${9 + (ci % 3)}:${String(10 + ci * 7).padStart(2, "0")} AM`)
+        ? (addressed[c.id]?.at ??
+          (c.addressedOn === c.raised
+            ? `7:${String(10 + ci * 7).padStart(2, "0")} PM`
+            : `${9 + (ci % 3)}:${String(10 + ci * 7).padStart(2, "0")} AM`))
         : undefined,
     }
   })
@@ -358,7 +361,7 @@ export const buildDetails = (state: State) => buildRecordData(state)
 
 // ---- the ledger ---------------------------------------------------------------
 
-export type EntryKind = "check-in" | "raised" | "routed" | "addressed"
+export type EntryKind = "check-in" | "raised" | "routed" | "addressed" | "exported"
 
 export type Entry = {
   /** in the order written, starting at 1; never reused */
@@ -373,6 +376,8 @@ export type Entry = {
   concernId?: string
   /** for a check-in entry, the payday it belongs to */
   payday?: string
+  /** for an export, the statement it was (its key, see _lib/statement.ts) */
+  statement?: string
 }
 
 const entryLabel: Record<EntryKind, Line> = {
@@ -380,6 +385,7 @@ const entryLabel: Record<EntryKind, Line> = {
   raised: { en: "Concern raised", es: "Inquietud recibida" },
   routed: { en: "Routed", es: "Redirigida" },
   addressed: { en: "Addressed", es: "Atendida" },
+  exported: { en: "Exported", es: "Exportado" },
 }
 export const kindLabel = (k: EntryKind) => tr(entryLabel[k].en, entryLabel[k].es)
 
@@ -446,11 +452,27 @@ export function buildLedger(state: State) {
         concernId: c.id,
       })
 
+  // a statement or the record downloaded: exports are part of the audit trail
+  for (const x of state.exports ?? [])
+    raw.push({
+      date: x.on,
+      time: x.at,
+      kind: "exported",
+      title: x.title,
+      detail: tr(
+        `Statement ${x.number} downloaded as ${x.format.toUpperCase()}.`,
+        `Informe ${x.number} descargado en ${x.format.toUpperCase()}.`
+      ),
+      by: x.by,
+      where: x.location || undefined,
+      statement: x.statement,
+    })
+
   const minutes = (t: string) => {
     const [, h, m, ap] = t.match(/(\d+):(\d+) (AM|PM)/) ?? ["", "0", "0", "AM"]
     return ((+h % 12) + (ap === "PM" ? 12 : 0)) * 60 + +m
   }
-  const order: EntryKind[] = ["check-in", "raised", "routed", "addressed"]
+  const order: EntryKind[] = ["check-in", "raised", "routed", "addressed", "exported"]
   const sorted = raw.sort(
     (a, b) =>
       a.date.localeCompare(b.date) ||

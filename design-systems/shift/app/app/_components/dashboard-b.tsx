@@ -11,6 +11,7 @@ import { useLocationFilter } from "../_lib/org"
 import type { State, Worker } from "../_lib/store"
 import { AllClear, DashTabs, type DashView } from "./dashboard-shared"
 import { EventLog } from "./event-log"
+import { StatementsTab } from "./statements"
 import {
   AddPersonButton,
   CheckRows,
@@ -213,6 +214,8 @@ export function DashboardB({ state }: { state: State }) {
           only={scope}
         />
       )}
+
+      {view === "statements" && <StatementsTab state={state} />}
 
       {/* outside the tab, so the pinned bar's Add a person opens them too */}
       <RosterDialogs

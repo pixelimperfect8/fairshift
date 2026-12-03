@@ -42,9 +42,25 @@ export type State = {
    * note, the date (yyyy-mm-dd) and the time of day it was saved.
    */
   addressed?: Record<string, AddressedNote>
+  /** Statements and the record downloaded, oldest first; append-only (see _lib/statement.ts). */
+  exports?: ExportEntry[]
 }
 
 export type AddressedNote = { note: string; on: string; at: string }
+
+export type ExportEntry = {
+  /** the statement's key: a payday (yyyy-mm-dd), "from..to" for a full record, or "record" */
+  statement: string
+  /** its statement number, as printed on it */
+  number: string
+  title: string
+  format: "pdf" | "csv"
+  /** the location it covered, or "" for all */
+  location: string
+  on: string
+  at: string
+  by: string
+}
 
 const KEY = "fairshift-onboarding-prototype-v1"
 

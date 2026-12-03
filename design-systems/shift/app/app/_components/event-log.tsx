@@ -12,6 +12,7 @@ import {
   ArrowRight01Icon,
   Calendar03Icon,
   CheckmarkCircle02Icon,
+  Download01Icon,
   Message01Icon,
   Route01Icon,
   Search01Icon,
@@ -71,11 +72,11 @@ import {
   usePaged,
 } from "./record"
 
-type Kind = "check-in" | "reply" | "raised" | "routed" | "addressed"
+type Kind = "check-in" | "reply" | "raised" | "routed" | "addressed" | "exported"
 type Filter = "all" | "check-ins" | "replies" | "concerns" | "notes"
 
 const kindsFor: Record<Filter, Kind[]> = {
-  all: ["check-in", "reply", "raised", "routed", "addressed"],
+  all: ["check-in", "reply", "raised", "routed", "addressed", "exported"],
   "check-ins": ["check-in"],
   replies: ["reply"],
   concerns: ["raised", "routed"],
@@ -124,11 +125,13 @@ export function buildEvents(state: State, t: ReturnType<typeof useT>) {
             ? t(`Concern raised: ${e.title}`, `Inquietud recibida: ${e.title}`)
             : e.kind === "routed"
               ? t(`Routed to ${concern?.sentTo}`, `Redirigida a ${concern?.sentTo}`)
-              : t(`Addressed: ${e.title}`, `Atendida: ${e.title}`),
+              : e.kind === "exported"
+                ? t(`Exported: ${e.title}`, `Exportado: ${e.title}`)
+                : t(`Addressed: ${e.title}`, `Atendida: ${e.title}`),
       who:
         e.kind === "check-in"
           ? "FairShift"
-          : e.kind === "addressed"
+          : e.kind === "addressed" || e.kind === "exported"
             ? e.by
             : (concern?.threads.map((th) => th.worker.name).join(", ") ?? ""),
       where: e.where,
@@ -177,6 +180,7 @@ const KIND: Record<Kind, { icon: typeof SentIcon; tone: string }> = {
   raised: { icon: Alert02Icon, tone: "text-warning" },
   routed: { icon: Route01Icon, tone: "text-muted-foreground" },
   addressed: { icon: CheckmarkCircle02Icon, tone: "text-[#16a34a]" },
+  exported: { icon: Download01Icon, tone: "text-muted-foreground" },
 }
 
 /** The name of each kind of event, as the type tooltip and the detail say it. */
@@ -187,6 +191,7 @@ function kindLabel(t: ReturnType<typeof useT>, k: Kind) {
     raised: t("Concern raised", "Inquietud recibida"),
     routed: t("Concern routed", "Inquietud redirigida"),
     addressed: t("Concern addressed", "Inquietud atendida"),
+    exported: t("Exported", "Exportado"),
   }[k]
 }
 
@@ -389,7 +394,7 @@ export function EventLog({
   const q = query.trim().toLowerCase()
   const rows = events.filter(
     (e) =>
-      (!location || e.kind === "check-in" || e.where === location) &&
+      (!location || e.kind === "check-in" || (e.kind === "exported" && !e.where) || e.where === location) &&
       kindsFor[filter].includes(e.kind) &&
       (!payday ||
         (e.kind === "addressed"
@@ -803,7 +808,7 @@ function EventSheet({
                 </Field>
               )}
               <Field label={t("Recorded by", "Registrada por")}>
-                {e.kind === "addressed" ? e.who : "FairShift"}
+                {e.kind === "addressed" || e.kind === "exported" ? e.who : "FairShift"}
               </Field>
             </dl>
 
@@ -855,6 +860,10 @@ function EventSheet({
                     )}
                   </p>
                 </Block>
+              )}
+
+              {e.kind === "exported" && e.entry && (
+                <p className="type-small text-muted-foreground">{e.entry.detail}</p>
               )}
 
               {e.kind === "check-in" && e.entry && (
