@@ -61,6 +61,9 @@ Then open http://localhost:3920/app.
 | Add workers | `/app/setup/workers` | Upload a CSV (match columns, preview rows) or add one person by hand, ending on a searchable roster. |
 | Review and turn on | `/app/setup/review` | A summary and the payday text in English and Spanish. |
 | Dashboard, set up | `/app` | The latest check-in, any open concern, past paydays and the record. |
+| Consent page (worker) | `/app/join?w=<id>` | What the invite link opens: who is asking, what is texted and when, who sees answers, a language choice, Yes or No thanks. |
+| Check-in page (worker) | `/app/checkin?w=<id>` | What the link in a payday text opens: one question per screen, Skip, an optional "what happened?" with a voice note, and the done, already answered and expired states. |
+| Privacy notice | `/app/privacy?for=worker` or `?for=owner` | One public page, a plain version for workers and a data handling version for businesses, with proposed retention limits. |
 
 - **State** is kept in the browser's localStorage. "Start over" in the header clears it.
 - **Sample data:** "Fill in sample details" and "Use the sample file" load a made-up farm, Lindero Verde Farms. The past paydays and the record are generated from the roster in `_lib/history.ts`.
@@ -76,9 +79,13 @@ Where things are, under `design-systems/shift/app/app`:
 
 - `page.tsx` and `setup/*/page.tsx`: the screens.
 - `_components`: the shell (header, setup progress, pinned actions bar), the set-up dashboard and the add-a-person dialog.
-- `_lib`: `store.ts` (state), `data.ts` (choices, validation, CSV reading, sample business), `history.ts` (sample paydays and concerns), `nav.tsx` (links and routing for both builds).
+- `_lib`: `store.ts` (state), `data.ts` (choices, validation, CSV reading, sample business), `history.ts` (sample paydays and concerns), `nav.tsx` (links and routing for both builds), `consent.ts` (consent history, who got which check-in, record entries), `worker-status.ts` (roster statuses, the answer page's questions), `messages.ts` (invite, YES, STOP, START and HELP texts).
+- Worker-facing pages: `_components/worker-frame.tsx`, `consent-page.tsx`, `checkin-page.tsx`, `privacy-page.tsx`; the owner's side of consent is `_components/consent-ui.tsx`.
 
-Not settled by the product brief, so assumed in the prototype: how workers give consent to texts, the time of day the check-in goes out, and the wording of the payday text in both languages, which still needs legal and native-speaker review.
+- **Worker consent:** nobody gets a check-in without saying yes. Turning check-ins on (or adding someone after) sends an invite by text, and by email when the person has one; replying YES or choosing Yes on the consent page counts. Each choice is kept with its time, how, language and wording version, append only (`_lib/consent.ts`, stored as `consentLog`). The roster shows a status per person (invited, opted in, active, not answering, number failed, opted out, declined) with a filter, and a side panel with their consent history, previews of everything they get, and the one action their status allows: send the invite again (up to 3 in all, a week apart) or fix a failed number. Opt-outs, HELP, failed numbers and removals are entries in the record. Removing someone after go-live moves them to Removed, where they can be restored; their past check-ins stay. The sample farm has one of each (`_lib/consent.ts`, by name). Worker pages are previews: they cover the dashboard and say so in a strip at the top, and also open from a person's panel and from the review step.
+- **Privacy and retention:** the numbers on the privacy page are a proposal for counsel to review, not a policy.
+
+Not settled by the product brief, so assumed in the prototype: the time of day the check-in goes out, and the wording of every text in both languages, which still needs legal and native-speaker review.
 
 To build the one-page copy for sharing (an artifact, or any static host), run `npm run build:share`. It writes `share/dashboard-versions`, which is not committed.
 

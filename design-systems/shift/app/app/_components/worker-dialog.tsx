@@ -30,8 +30,10 @@ import {
 } from "@/components/ui/select"
 import { toast } from "@/components/ui/toast"
 
+import { appendConsent } from "../_lib/consent"
 import {
   formatPhone,
+  phoneDigits,
   languageLabel,
   languages,
   validateWorker,
@@ -68,7 +70,7 @@ function WorkerForm({
   worker: Worker | null
   onClose: () => void
 }) {
-  const { profile, workers } = usePrototype()
+  const { profile, workers, live } = usePrototype()
   const locations = profile.locations
   const formRef = useRef<HTMLFormElement>(null)
   const t = useT()
@@ -79,6 +81,7 @@ function WorkerForm({
     language: worker?.language ?? "English",
     location: worker?.location ?? (locations.length === 1 ? locations[0].name : ""),
     manager: worker?.manager ?? "",
+    email: worker?.email ?? "",
   }))
 
   const others = workers.filter((w) => w.id !== worker?.id)
@@ -108,6 +111,7 @@ function WorkerForm({
       language: draft.language,
       location: draft.location,
       manager: draft.manager.trim(),
+      ...(draft.email?.trim() ? { email: draft.email.trim() } : {}),
     }
     setState((s) => ({
       ...s,
@@ -115,6 +119,16 @@ function WorkerForm({
         ? s.workers.map((w) => (w.id === worker.id ? saved : w))
         : [...s.workers, saved],
     }))
+    // once check-ins are on, a new person (or a new number) gets an invite,
+    // and texts only after saying yes
+    const channels: ("text" | "email")[] = saved.email ? ["text", "email"] : ["text"]
+    const by = profile.contactName
+    if (live && !worker)
+      appendConsent(setState, saved.id, { kind: "invited", how: "owner", by, channels, fresh: true })
+    else if (live && worker && phoneDigits(worker.mobile) !== phoneDigits(saved.mobile)) {
+      appendConsent(setState, saved.id, { kind: "number-changed", how: "owner", by })
+      appendConsent(setState, saved.id, { kind: "invited", how: "owner", by, channels })
+    }
     toast.add({
       type: "success",
       title: worker
@@ -147,10 +161,15 @@ function WorkerForm({
                 "Changes apply from the next check-in.",
                 "Los cambios aplican desde el próximo check-in."
               )
-            : t(
-                "They get the next payday check-in by text. Answering is always optional.",
-                "Recibirá el próximo check-in del día de pago por mensaje de texto. Responder siempre es opcional."
-              )}
+            : live
+              ? t(
+                  "They get an invite by text right away. Check-ins start only once they say yes.",
+                  "Recibirá una invitación por mensaje de texto de inmediato. Los check-ins empiezan solo cuando diga que sí."
+                )
+              : t(
+                  "They get an invite when you turn check-ins on. Answering is always optional.",
+                  "Recibirá una invitación cuando actives los check-ins. Responder siempre es opcional."
+                )}
         </DialogDescription>
       </DialogHeader>
 
@@ -178,6 +197,41 @@ function WorkerForm({
             autoComplete="off"
           />
           {errors.mobile && <FieldError id="w-mobile-error">{errors.mobile}</FieldError>}
+          {live && worker && (
+            <FieldDescription>
+              {t(
+                "A new number gets a new invite. Texts go to it only after they say yes.",
+                "Un número nuevo recibe una invitación nueva. Los mensajes llegan solo después de que diga que sí."
+              )}
+            </FieldDescription>
+          )}
+        </Field>
+
+        <Field data-invalid={!!errors.email}>
+          <FieldLabel htmlFor="w-email">
+            {t("Email", "Correo")}
+            <span className="font-normal text-muted-foreground">
+              {t("(optional)", "(opcional)")}
+            </span>
+          </FieldLabel>
+          <Input
+            {...describe("w-email", errors.email)}
+            type="email"
+            inputMode="email"
+            value={draft.email ?? ""}
+            onChange={(e) => set({ email: e.target.value })}
+            autoComplete="off"
+          />
+          {errors.email ? (
+            <FieldError id="w-email-error">{errors.email}</FieldError>
+          ) : (
+            <FieldDescription>
+              {t(
+                "If you have one, the invite goes by email too. Check-ins always come by text.",
+                "Si lo tienes, la invitación también va por correo. Los check-ins siempre llegan por mensaje de texto."
+              )}
+            </FieldDescription>
+          )}
         </Field>
 
         <div className="grid gap-5 sm:grid-cols-2">

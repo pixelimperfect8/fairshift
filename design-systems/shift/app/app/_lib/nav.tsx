@@ -15,12 +15,19 @@ const screens = {
   "/app/setup/business": "business",
   "/app/setup/workers": "workers",
   "/app/setup/review": "review",
+  // what a worker sees: the consent page, the check-in page, the privacy notice
+  "/app/join": "join",
+  "/app/checkin": "checkin",
+  "/app/privacy": "privacy",
 } as const
 
 export type Screen = (typeof screens)[keyof typeof screens]
 
-const toHash = (href: string) =>
-  `#${(screens as Record<string, Screen>)[href] ?? "home"}`
+// a query (?w=…) rides along after the screen name: #join?w=…
+const toHash = (href: string) => {
+  const [path, query] = href.split("?")
+  return `#${(screens as Record<string, Screen>)[path] ?? "home"}${query ? `?${query}` : ""}`
+}
 
 /** Next's Link, or a hash link in the one-page build. */
 export function Link({
@@ -61,8 +68,36 @@ const subscribe = (listener: () => void) => {
 export function useScreen(): Screen {
   const hash = useSyncExternalStore(
     subscribe,
-    () => window.location.hash.slice(1),
+    () => window.location.hash.slice(1).split("?")[0],
     () => ""
   )
   return (Object.values(screens) as string[]).includes(hash) ? (hash as Screen) : "home"
+}
+
+const subscribeAll = (listener: () => void) => {
+  window.addEventListener("hashchange", listener)
+  window.addEventListener("popstate", listener)
+  return () => {
+    window.removeEventListener("hashchange", listener)
+    window.removeEventListener("popstate", listener)
+  }
+}
+
+/** The address's query (?w=…), read from the hash in the one-page build. */
+export function useQuery(): URLSearchParams {
+  const raw = useSyncExternalStore(
+    subscribeAll,
+    () =>
+      SINGLE
+        ? (window.location.hash.split("?")[1] ?? "")
+        : window.location.search.slice(1),
+    () => ""
+  )
+  return useMemo(() => new URLSearchParams(raw), [raw])
+}
+
+/** Back to where the preview was opened from, or the dashboard. */
+export function goBack(push: (href: string) => void) {
+  if (window.history.length > 1) window.history.back()
+  else push("/app")
 }

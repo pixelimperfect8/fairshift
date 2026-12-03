@@ -152,7 +152,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {t(
             "Prototype with sample data. Nothing here is sent to anyone, and what you enter stays in this browser.",
             "Prototipo con datos de muestra. Nada se envía a nadie, y lo que escribes se queda en este navegador."
-          )}
+          )}{" "}
+          <Link href="/app/privacy?for=owner" className="text-foreground underline-offset-4 hover:underline">
+            {t("Privacy notice", "Aviso de privacidad")}
+          </Link>
         </p>
       </footer>
     </div>

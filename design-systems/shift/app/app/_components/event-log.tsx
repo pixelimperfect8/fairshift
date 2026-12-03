@@ -17,6 +17,7 @@ import {
   Search01Icon,
   SentIcon,
   SquareLock02Icon,
+  UserCheck01Icon,
 } from "@hugeicons/core-free-icons"
 import type { IconSvgElement } from "@hugeicons/react"
 
@@ -62,6 +63,9 @@ import {
   type Entry,
 } from "../_lib/ledger"
 import type { State } from "../_lib/store"
+import { helpReply, inviteText, msgLang, startReply, stopReply, yesReply } from "../_lib/messages"
+import { TextThread } from "./consent-ui"
+import { useWorkerStatuses } from "../_lib/worker-status"
 import { inDays, daysUntil } from "./dashboard-shared"
 import {
   AnswerMarks,
@@ -71,15 +75,16 @@ import {
   usePaged,
 } from "./record"
 
-type Kind = "check-in" | "reply" | "raised" | "routed" | "addressed"
-type Filter = "all" | "check-ins" | "replies" | "concerns" | "notes"
+type Kind = "check-in" | "reply" | "raised" | "routed" | "addressed" | "consent"
+type Filter = "all" | "check-ins" | "replies" | "concerns" | "notes" | "people"
 
 const kindsFor: Record<Filter, Kind[]> = {
-  all: ["check-in", "reply", "raised", "routed", "addressed"],
+  all: ["check-in", "reply", "raised", "routed", "addressed", "consent"],
   "check-ins": ["check-in"],
   replies: ["reply"],
   concerns: ["raised", "routed"],
   notes: ["addressed"],
+  people: ["consent"],
 }
 
 export type LogEvent = {
@@ -118,7 +123,7 @@ export function buildEvents(state: State, t: ReturnType<typeof useT>) {
       time: e.time,
       kind: e.kind,
       title:
-        e.kind === "check-in"
+        e.kind === "check-in" || e.kind === "consent"
           ? e.title
           : e.kind === "raised"
             ? t(`Concern raised: ${e.title}`, `Inquietud recibida: ${e.title}`)
@@ -130,6 +135,8 @@ export function buildEvents(state: State, t: ReturnType<typeof useT>) {
           ? "FairShift"
           : e.kind === "addressed"
             ? e.by
+            : e.kind === "consent"
+              ? (e.person ?? e.by)
             : (concern?.threads.map((th) => th.worker.name).join(", ") ?? ""),
       where: e.where,
       entry: e,
@@ -177,6 +184,7 @@ const KIND: Record<Kind, { icon: typeof SentIcon; tone: string }> = {
   raised: { icon: Alert02Icon, tone: "text-warning" },
   routed: { icon: Route01Icon, tone: "text-muted-foreground" },
   addressed: { icon: CheckmarkCircle02Icon, tone: "text-[#16a34a]" },
+  consent: { icon: UserCheck01Icon, tone: "text-muted-foreground" },
 }
 
 /** The name of each kind of event, as the type tooltip and the detail say it. */
@@ -187,6 +195,7 @@ function kindLabel(t: ReturnType<typeof useT>, k: Kind) {
     raised: t("Concern raised", "Inquietud recibida"),
     routed: t("Concern routed", "Inquietud redirigida"),
     addressed: t("Concern addressed", "Inquietud atendida"),
+    consent: t("Opt-in or opt-out", "Alta o baja"),
   }[k]
 }
 
@@ -378,6 +387,11 @@ export function EventLog({
   const { profile, workers } = state
   const { paydays } = buildLedger(state)
   const events = useMemo(() => buildEvents(state, t), [state, t])
+  // the next check-in goes only to people who said yes (worker-status.ts)
+  const statuses = useWorkerStatuses(state)
+  const receiving = workers.filter((w) =>
+    ["active", "opted-in", "not-answering"].includes(statuses.get(w.id)?.status ?? "")
+  ).length
   const [filter, setFilter] = useState<Filter>("all")
   const [payday, setPayday] = useState("")
   const [query, setQuery] = useState("")
@@ -448,6 +462,7 @@ export function EventLog({
             { value: "replies", label: t("Replies", "Respuestas") },
             { value: "concerns", label: t("Concerns", "Inquietudes") },
             { value: "notes", label: t("Addressed notes", "Notas de atención") },
+            { value: "people", label: t("Opt-ins and opt-outs", "Altas y bajas") },
           ]}
         />
         <FilterSelect
@@ -546,8 +561,8 @@ export function EventLog({
               </span>
               <span className="hidden truncate type-small text-muted-foreground md:block">
                 {t(
-                  plural(workers.length, "worker", "workers"),
-                  plural(workers.length, "trabajador", "trabajadores")
+                  plural(receiving, "worker", "workers"),
+                  plural(receiving, "trabajador", "trabajadores")
                 )}
               </span>
               <span className="text-right type-small text-muted-foreground">
@@ -594,6 +609,7 @@ export function EventLog({
         event={current}
         events={events}
         business={profile.name}
+        state={state}
         onOpen={setOpenId}
         onClose={() => setOpenId(null)}
       />
@@ -661,7 +677,9 @@ function EventRow({ event: e, onOpen }: { event: LogEvent; onOpen: () => void })
               <span className="truncate">
                 {e.kind === "routed"
                   ? t("Routed by the manager rule", "Redirigida por la regla de encargados")
-                  : e.who}
+                  : e.kind === "consent"
+                    ? e.entry?.detail
+                    : e.who}
               </span>
             )}
             <span className="shrink-0 tabular-nums md:hidden">· {e.time}</span>
@@ -670,9 +688,9 @@ function EventRow({ event: e, onOpen }: { event: LogEvent; onOpen: () => void })
       </span>
       <span className="hidden min-w-0 md:block">
         <span className="block truncate type-small">
-          {e.kind === "reply" || e.kind === "addressed" ? e.who : (e.where ?? t("Everyone", "Todos"))}
+          {e.kind === "reply" || e.kind === "addressed" || e.kind === "consent" ? e.who : (e.where ?? t("Everyone", "Todos"))}
         </span>
-        {(e.kind === "reply" || e.kind === "addressed") && e.where && (
+        {(e.kind === "reply" || e.kind === "addressed" || e.kind === "consent") && e.where && (
           <span className="block truncate type-small text-muted-foreground">
             {e.where}
           </span>
@@ -697,12 +715,14 @@ function EventSheet({
   event: e,
   events,
   business,
+  state,
   onOpen,
   onClose,
 }: {
   event: LogEvent | null
   events: LogEvent[]
   business: string
+  state: State
   onOpen: (id: string) => void
   onClose: () => void
 }) {
@@ -803,7 +823,11 @@ function EventSheet({
                 </Field>
               )}
               <Field label={t("Recorded by", "Registrada por")}>
-                {e.kind === "addressed" ? e.who : "FairShift"}
+                {e.kind === "addressed"
+                  ? e.who
+                  : e.kind === "consent" && e.entry?.consent?.how === "owner"
+                    ? e.entry.by
+                    : "FairShift"}
               </Field>
             </dl>
 
@@ -855,6 +879,10 @@ function EventSheet({
                     )}
                   </p>
                 </Block>
+              )}
+
+              {e.kind === "consent" && e.entry && (
+                <ConsentDetail entry={e.entry} state={state} business={business} />
               )}
 
               {e.kind === "check-in" && e.entry && (
@@ -964,5 +992,77 @@ function Block({
       <h3 className="mb-3 type-label">{title}</h3>
       {children}
     </section>
+  )
+}
+
+/**
+ * A consent entry in full: what it means, and for anything sent or texted, the
+ * exchange as the person's phone shows it. Opt-outs are recorded calmly: the
+ * owner has nothing to do, and is never asked to chase anyone.
+ */
+function ConsentDetail({
+  entry,
+  state,
+  business,
+}: {
+  entry: Entry
+  state: State
+  business: string
+}) {
+  const t = useT()
+  const c = entry.consent
+  const person = [...state.workers, ...(state.removed ?? [])].find((w) => w.name === entry.person)
+  const lang = msgLang(person?.language ?? "English")
+  const lines: { from: "fairshift" | "worker"; text: string }[] = []
+  if (c && person) {
+    if ((c.kind === "invited" || c.kind === "reminded") && !(entry.people && entry.people.length > 1))
+      lines.push(...inviteText(lang, person, business).map((text) => ({ from: "fairshift" as const, text })))
+    if (c.kind === "opted-in" && c.how === "text")
+      lines.push({ from: "worker", text: "YES" }, { from: "fairshift", text: yesReply(lang, business) })
+    if (c.kind === "opted-out" && c.how === "text")
+      lines.push({ from: "worker", text: "STOP" }, { from: "fairshift", text: stopReply(lang, business) })
+    if (c.kind === "restarted")
+      lines.push({ from: "worker", text: "START" }, { from: "fairshift", text: startReply(lang, business) })
+    if (c.kind === "help")
+      lines.push({ from: "worker", text: "HELP" }, { from: "fairshift", text: helpReply(lang, business) })
+  }
+  const people = entry.people ?? []
+  return (
+    <>
+      <p className="type-body">{entry.detail}</p>
+      {c?.kind === "opted-out" && (
+        <p className="type-small text-muted-foreground">
+          {t(
+            "Check-ins are voluntary, so there's nothing you need to do. Only they can rejoin, by texting START.",
+            "Los check-ins son voluntarios, así que no necesitas hacer nada. Solo esa persona puede volver, enviando START."
+          )}
+        </p>
+      )}
+      {c?.kind === "opted-in" && (
+        <Block title={t("Consent on record", "Consentimiento registrado")}>
+          <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-4 gap-y-2 type-small">
+            <Field label={t("How", "Cómo")}>
+              {c.how === "text"
+                ? t("Replied YES to the invite text", "Respondió YES al mensaje de invitación")
+                : t("Chose Yes on the consent page", "Eligió Sí en la página de consentimiento")}
+            </Field>
+            <Field label={t("Texts in", "Mensajes en")}>
+              {t(c.lang ?? "English", languageLabel(c.lang ?? "English"))}
+            </Field>
+            <Field label={t("Wording", "Texto")}>{c.wording}</Field>
+          </dl>
+        </Block>
+      )}
+      {lines.length > 0 && (
+        <Block title={t("As their phone shows it", "Como lo muestra su teléfono")}>
+          <TextThread lang={lang} lines={lines} />
+        </Block>
+      )}
+      {people.length > 1 && (
+        <Block title={t(`Sent to (${people.length})`, `Enviadas a (${people.length})`)}>
+          <p className="type-small text-muted-foreground">{[...people].sort().join(", ")}</p>
+        </Block>
+      )}
+    </>
   )
 }

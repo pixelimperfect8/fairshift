@@ -288,6 +288,11 @@ export function validateWorker(
       "Someone else on the roster has this number. Each person needs their own.",
       "Alguien más en la lista de trabajadores tiene este número. Cada persona necesita el suyo."
     )
+  if (w.email?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(w.email.trim()))
+    e.email = tr(
+      "Enter an email address, like name@example.com, or leave it empty.",
+      "Escribe un correo electrónico, como nombre@ejemplo.com, o déjalo vacío."
+    )
   if (!languages.includes(w.language))
     e.language = tr("Choose the language this person reads best.", "Elige el idioma que esta persona lee mejor.")
   if (!locations.some((l) => l.name === w.location))
@@ -331,6 +336,7 @@ export const rosterFields = [
   { key: "language", get label() { return tr("Language", "Idioma") }, required: false },
   { key: "location", get label() { return tr("Location", "Ubicación") }, required: false },
   { key: "manager", get label() { return tr("Manager", "Encargado") }, required: false },
+  { key: "email", get label() { return tr("Email", "Correo") }, required: false },
 ] as const
 
 export type RosterField = (typeof rosterFields)[number]["key"]
@@ -342,6 +348,7 @@ const hints: Record<RosterField, RegExp> = {
   language: /lang|idioma/i,
   location: /location|site|ranch|farm|store|branch|ubicaci/i,
   manager: /manager|lead|supervisor|foreman|mayordomo|boss/i,
+  email: /e-?mail|correo/i,
 }
 
 export function guessMapping(headers: string[]): Mapping {
@@ -419,6 +426,7 @@ export function rowsToWorkers(
       language: normaliseLanguage(at(row, "language")),
       location,
       manager: at(row, "manager"),
+      email: at(row, "email") || undefined,
     }
   })
 }
@@ -444,34 +452,37 @@ export function sampleProfile(): Profile {
 // The column names are deliberately not FairShift's, so the mapping step has
 // something to do. Two rows need attention: one has no number, one is short.
 export const sampleFileName = "lindero-verde-crew.csv"
-export const sampleCsv = `Full name,Cell,Idioma,Ranch,Crew lead
-Rosa Delgado,(530) 555-0111,Español,North ranch,Mateo Ibarra
-Mateo Ibarra,(530) 555-0112,Español,North ranch,Elena Marsh
-Luz Carrillo,530-555-0113,Español,North ranch,Mateo Ibarra
-Tomás Villanueva,,Español,North ranch,Mateo Ibarra
-Ana Beltrán,(530) 555-0115,Español,North ranch,Mateo Ibarra
-Jesús Montoya,(530) 555-0116,Español,North ranch,Mateo Ibarra
-Dale Whitcomb,(530) 555-0117,English,North ranch,Mateo Ibarra
-Carmen Zúñiga,(530) 555-0118,Español,Packing shed,June Okafor
-June Okafor,(530) 555-0119,English,Packing shed,Elena Marsh
-Priya Raman,5305550120,English,Packing shed,June Okafor
-Héctor Salas,(530) 555-012,Español,Packing shed,June Okafor
-Wes Hartley,(530) 555-0122,English,Packing shed,June Okafor
-Marisol Peña,(530) 555-0123,Español,Packing shed,June Okafor
+export const sampleCsv = `Full name,Cell,Idioma,Ranch,Crew lead,Email
+Rosa Delgado,(530) 555-0111,Español,North ranch,Mateo Ibarra,
+Mateo Ibarra,(530) 555-0112,Español,North ranch,Elena Marsh,mateo.ibarra@example.com
+Luz Carrillo,530-555-0113,Español,North ranch,Mateo Ibarra,
+Tomás Villanueva,,Español,North ranch,Mateo Ibarra,
+Ana Beltrán,(530) 555-0115,Español,North ranch,Mateo Ibarra,
+Jesús Montoya,(530) 555-0116,Español,North ranch,Mateo Ibarra,
+Dale Whitcomb,(530) 555-0117,English,North ranch,Mateo Ibarra,dale.w@example.com
+Carmen Zúñiga,(530) 555-0118,Español,Packing shed,June Okafor,
+June Okafor,(530) 555-0119,English,Packing shed,Elena Marsh,june.okafor@example.com
+Priya Raman,5305550120,English,Packing shed,June Okafor,priya.raman@example.com
+Héctor Salas,(530) 555-012,Español,Packing shed,June Okafor,
+Wes Hartley,(530) 555-0122,English,Packing shed,June Okafor,
+Marisol Peña,(530) 555-0123,Español,Packing shed,June Okafor,
 `
 
 // ---- the payday text -------------------------------------------------------
 
-export function paydayText(lang: "en" | "es", firstName: string, business: string) {
+/** `link` is the person's answer page for this payday (fsft.co/k/…), when known. */
+export function paydayText(lang: "en" | "es", firstName: string, business: string, link = "fsft.co/k/7Hq2") {
   return lang === "en"
     ? [
         `Hi ${firstName}, it's payday at ${business}. 3 quick questions, all optional, and your answers won't affect your pay.`,
         "Q1: Did you get all your meal and rest breaks since your last payday? Reply 1 for Yes, 2 for No.",
+        `Or answer on your phone: ${link}`,
         "Reply STOP to opt out, HELP for help.",
       ]
     : [
         `Hola ${firstName}, hoy es día de pago en ${business}. 3 preguntas rápidas, todas opcionales, y tus respuestas no afectan tu pago.`,
         "P1: ¿Tomaste todos tus descansos y periodos de comida desde tu último día de pago? Responde 1 para Sí, 2 para No.",
+        `O responde en tu teléfono: ${link}`,
         "Responde STOP para dejar de recibir mensajes o HELP para ayuda.",
       ]
 }

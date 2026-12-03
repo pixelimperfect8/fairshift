@@ -7,6 +7,7 @@ import { addDaysISO, formatDate, todayISO } from "./data"
 import { getLang, tr } from "./i18n"
 import { buildHistory, type Concern } from "./history"
 import type { State, Worker } from "./store"
+import { applyConsent, consentEntries, withRemoved, type ConsentEntry } from "./consent"
 
 // ---- questions ----------------------------------------------------------------
 
@@ -251,7 +252,9 @@ const clock = (minutesAfter4pm: number) => {
 
 const ROTATION: Topic[] = ["pay", "heat", "gear", "schedule"]
 
-export function buildRecordData(state: State) {
+export function buildRecordData(roster: State) {
+  // people removed from the roster keep their past check-ins (consent.ts)
+  const state = withRemoved(roster)
   const { profile, workers, addressed = {} } = state
   const { paydays, concerns } = buildHistory(state)
   const managers = new Set(workers.map((w) => w.manager).filter(Boolean))
@@ -336,7 +339,8 @@ export function buildRecordData(state: State) {
     }
   })
 
-  return { paydays, concerns: details, checkins }
+  // only the check-ins people said yes to and got (consent.ts)
+  return applyConsent(roster, { paydays, concerns: details, checkins })
 }
 
 /** Kept for the callers that only need concerns. */
@@ -344,9 +348,9 @@ export const buildDetails = (state: State) => buildRecordData(state)
 
 // ---- the ledger ---------------------------------------------------------------
 
-export type EntryKind = "check-in" | "raised" | "routed" | "addressed"
+export type EntryKind = "check-in" | "raised" | "routed" | "addressed" | "consent"
 
-export type Entry = {
+export type Entry = Partial<Pick<ConsentEntry, "person" | "consent" | "people">> & {
   /** in the order written, starting at 1; never reused */
   no: number
   date: string
@@ -366,6 +370,7 @@ const entryLabel: Record<EntryKind, Line> = {
   raised: { en: "Concern raised", es: "Inquietud recibida" },
   routed: { en: "Routed", es: "Redirigida" },
   addressed: { en: "Addressed", es: "Atendida" },
+  consent: { en: "Consent", es: "Consentimiento" },
 }
 export const kindLabel = (k: EntryKind) => tr(entryLabel[k].en, entryLabel[k].es)
 
@@ -431,12 +436,14 @@ export function buildLedger(state: State) {
         where: c.where,
         concernId: c.id,
       })
+  // invites, opt-ins, STOP, HELP, failed numbers, removals (consent.ts)
+  raw.push(...consentEntries(state))
 
   const minutes = (t: string) => {
     const [, h, m, ap] = t.match(/(\d+):(\d+) (AM|PM)/) ?? ["", "0", "0", "AM"]
     return ((+h % 12) + (ap === "PM" ? 12 : 0)) * 60 + +m
   }
-  const order: EntryKind[] = ["check-in", "raised", "routed", "addressed"]
+  const order: EntryKind[] = ["check-in", "raised", "routed", "addressed", "consent"]
   const sorted = raw.sort(
     (a, b) =>
       a.date.localeCompare(b.date) ||

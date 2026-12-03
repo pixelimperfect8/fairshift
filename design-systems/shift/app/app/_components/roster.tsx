@@ -5,9 +5,11 @@
 // remove dialogs, and the upload flow (choose a file, match columns, check rows).
 // Each page puts its own buttons around the upload steps.
 import { useMemo, useRef, useState } from "react"
+import { cn } from "cn"
 import { HugeiconsIcon } from "@hugeicons/react"
 import {
   Delete02Icon,
+  Undo02Icon,
   PencilEdit02Icon,
   Search01Icon,
   Upload04Icon,
@@ -50,6 +52,7 @@ import {
 import { toast } from "@/components/ui/toast"
 
 import {
+  formatDate,
   guessMapping,
   languageLabel,
   parseCsv,
@@ -63,7 +66,15 @@ import {
   type Sheet,
 } from "../_lib/data"
 import { useLang, useT } from "../_lib/i18n"
-import { newId, setState, type Location, type Worker } from "../_lib/store"
+import { appendConsent, removalOf, removeWorker, restoreWorker, type RemovedWorker } from "../_lib/consent"
+import { newId, setState, usePrototype, type Location, type Worker } from "../_lib/store"
+import {
+  STATUS_ORDER,
+  useWorkerStatuses,
+  type StatusInfo,
+  type WorkerStatus,
+} from "../_lib/worker-status"
+import { PersonSheet, StatusBadge, statusLabel, statusLine } from "./consent-ui"
 import { WorkerDialog } from "./worker-dialog"
 
 export type RosterRow = Worker & { issue: string | null }
@@ -107,17 +118,79 @@ export function RosterList({
   actionsRef?: React.Ref<HTMLDivElement>
 }) {
   const t = useT()
+  const state = usePrototype()
+  // once check-ins are on, each person has a status (consent.ts, worker-status.ts)
+  const live = state.live
+  const statuses = useWorkerStatuses(state)
   const { rows, issueCount } = useRosterIssues(workers, locations)
   const [query, setQuery] = useState("")
+  const [filter, setFilter] = useState<WorkerStatus | "all" | "removed">("all")
+  const [openId, setOpenId] = useState<string | null>(null)
+  const removed = state.removed ?? []
   const q = query.trim().toLowerCase()
-  const shown = q
-    ? rows.filter((w) =>
-        [w.name, w.mobile, w.language, languageLabel(w.language), w.location, w.manager]
-          .join(" ")
-          .toLowerCase()
-          .includes(q)
-      )
-    : rows
+  const matches = (w: Worker) =>
+    !q ||
+    [w.name, w.mobile, w.email ?? "", w.language, languageLabel(w.language), w.location, w.manager]
+      .join(" ")
+      .toLowerCase()
+      .includes(q)
+  const counts = new Map<WorkerStatus, number>()
+  for (const w of workers) {
+    const s = statuses.get(w.id)?.status
+    if (s) counts.set(s, (counts.get(s) ?? 0) + 1)
+  }
+  const getting =
+    (counts.get("active") ?? 0) + (counts.get("not-answering") ?? 0) + (counts.get("opted-in") ?? 0)
+  const shown = rows.filter(
+    (w) => matches(w) && (!live || filter === "all" || statuses.get(w.id)?.status === filter)
+  )
+  const shownRemoved = removed.filter(matches)
+  const open = workers.find((w) => w.id === openId) ?? removed.find((w) => w.id === openId) ?? null
+  const openRemoved = !!open && removed.some((w) => w.id === open.id)
+
+  const filters: { value: WorkerStatus | "all" | "removed"; label: string; n: number }[] = live
+    ? [
+        { value: "all", label: t("Everyone", "Todos"), n: workers.length },
+        ...STATUS_ORDER.filter((s) => counts.get(s)).map((s) => ({
+          value: s,
+          label: statusLabel(t, s),
+          n: counts.get(s) ?? 0,
+        })),
+        ...(removed.length
+          ? [{ value: "removed" as const, label: statusLabel(t, "removed"), n: removed.length }]
+          : []),
+      ]
+    : []
+  const filterNote: Partial<Record<WorkerStatus | "removed", string>> = {
+    invited: t(
+      "They get check-ins only after saying yes. You can send the invite again from their details.",
+      "Reciben check-ins solo después de decir que sí. Puedes reenviar la invitación desde sus datos."
+    ),
+    "opted-in": t(
+      "Said yes. Their first check-in is next payday.",
+      "Dijeron que sí. Su primer check-in es el próximo día de pago."
+    ),
+    "not-answering": t(
+      "No reply to their last 3 check-ins. Answering is optional, so there's nothing you need to do.",
+      "Sin respuesta a sus últimos 3 check-ins. Responder es opcional, así que no necesitas hacer nada."
+    ),
+    "opted-out": t(
+      "They texted STOP. Only they can rejoin, by texting START. There's nothing you need to do.",
+      "Enviaron STOP. Solo ellos pueden volver, enviando START. No necesitas hacer nada."
+    ),
+    declined: t(
+      "They said no thanks. Check-ins are voluntary, so there's nothing you need to do.",
+      "Dijeron que no, gracias. Los check-ins son voluntarios, así que no necesitas hacer nada."
+    ),
+    failed: t(
+      "The carrier couldn't deliver to these numbers. Check each one with the person, then fix it.",
+      "El operador no pudo entregar a estos números. Confírmalos con cada persona y corrígelos."
+    ),
+    removed: t(
+      "People you removed get no texts. Their past check-ins stay in the record, and you can restore them.",
+      "Las personas que quitaste no reciben mensajes. Sus check-ins anteriores se quedan en el registro, y puedes regresarlas."
+    ),
+  }
 
   return (
     <>
@@ -129,6 +202,14 @@ export function RosterList({
               `${plural(workers.length, "persona", "personas")} en la lista de trabajadores`
             )}
           </h2>
+          {live && (
+            <p className="type-small mt-1 text-muted-foreground">
+              {t(
+                `${plural(getting, "person gets", "people get")} check-ins. Nobody gets them without saying yes.`,
+                `${plural(getting, "persona recibe", "personas reciben")} check-ins. Nadie los recibe sin decir que sí.`
+              )}
+            </p>
+          )}
           {issueCount > 0 && (
             <p className="type-small mt-1 text-warning">
               {t(
@@ -147,6 +228,41 @@ export function RosterList({
         </div>
       </div>
 
+      {filters.length > 0 && (
+        <div
+          role="radiogroup"
+          aria-label={t("Show people by status", "Mostrar personas por estado")}
+          className="mt-6 flex flex-wrap gap-2"
+        >
+          {filters.map((f) => {
+            const on = filter === f.value
+            return (
+              <button
+                key={f.value}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => setFilter(f.value)}
+                className={cn(
+                  "inline-flex h-8 items-center gap-1.5 rounded-lg px-3 type-small transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+                  on
+                    ? "bg-foreground text-background"
+                    : "bg-foreground/[0.06] text-foreground hover:bg-foreground/[0.1]"
+                )}
+              >
+                {f.label}
+                <span className={cn("tabular-nums", on ? "opacity-70" : "text-muted-foreground")}>
+                  {f.n}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+      {filter !== "all" && filterNote[filter] && (
+        <p className="type-small mt-3 max-w-[40rem] text-muted-foreground">{filterNote[filter]}</p>
+      )}
+
       <InputGroup className="mt-6 max-w-sm">
         <InputGroupInput
           type="search"
@@ -164,12 +280,26 @@ export function RosterList({
       </InputGroup>
 
       <div className="mt-6">
-        {shown.length ? (
-          <RosterRows rows={shown} onEdit={onEdit} onRemove={onRemove} />
+        {filter === "removed" ? (
+          <RemovedRows rows={shownRemoved} onOpen={(w) => setOpenId(w.id)} />
+        ) : shown.length ? (
+          <RosterRows
+            rows={shown}
+            onEdit={onEdit}
+            onRemove={onRemove}
+            statuses={live ? statuses : undefined}
+            onOpen={live ? (w) => setOpenId(w.id) : undefined}
+          />
         ) : (
           <div className="border-y py-10">
             <p className="type-body">
-              {t("No one matches", "Nadie coincide con")} &ldquo;{query.trim()}&rdquo;.
+              {q ? (
+                <>
+                  {t("No one matches", "Nadie coincide con")} &ldquo;{query.trim()}&rdquo;.
+                </>
+              ) : (
+                t("No one here.", "No hay nadie aquí.")
+              )}
             </p>
             <p className="type-small mt-1 text-muted-foreground">
               {t(
@@ -177,13 +307,91 @@ export function RosterList({
                 "Revisa la ortografía o borra la búsqueda para ver a todos."
               )}
             </p>
-            <Button variant="outline" className="mt-4" onClick={() => setQuery("")}>
-              {t("Clear search", "Borrar búsqueda")}
+            <Button
+              variant="outline"
+              className="mt-4"
+              onClick={() => {
+                setQuery("")
+                setFilter("all")
+              }}
+            >
+              {t("Show everyone", "Ver a todos")}
             </Button>
           </div>
         )}
       </div>
+
+      {live && (
+        <PersonSheet
+          state={state}
+          worker={open}
+          info={open ? statuses.get(open.id) : undefined}
+          removed={openRemoved}
+          onClose={() => setOpenId(null)}
+          onEdit={(w) => {
+            setOpenId(null)
+            onEdit(w)
+          }}
+          onRemove={(w) => {
+            setOpenId(null)
+            onRemove(w)
+          }}
+        />
+      )}
     </>
+  )
+}
+
+/** People taken off the roster: when, by whom, and a way to see their details or restore them. */
+function RemovedRows({
+  rows,
+  onOpen,
+}: {
+  rows: RemovedWorker[]
+  onOpen: (w: RemovedWorker) => void
+}) {
+  const t = useT()
+  const state = usePrototype()
+  const owner = state.profile.contactName
+  if (!rows.length)
+    return (
+      <p className="border-y py-10 type-body text-muted-foreground">
+        {t("No one has been removed.", "No se ha quitado a nadie.")}
+      </p>
+    )
+  return (
+    <ul className="border-t">
+      {rows.map((w) => (
+        <li key={w.id} className="flex flex-wrap items-center justify-between gap-3 border-b py-4">
+          <button type="button" onClick={() => onOpen(w)} className="min-w-0 text-left">
+            <span className="type-label block underline-offset-4 hover:underline">{w.name}</span>
+            <span className="type-small block text-muted-foreground">
+              {[w.location, languageLabel(w.language)].join(" · ")}
+            </span>
+            <span className="type-small block text-muted-foreground">
+              {t(
+                `Removed ${formatDate(removalOf(state, w).on, "short")} by ${removalOf(state, w).by}`,
+                `Quitado el ${formatDate(removalOf(state, w).on, "short")} por ${removalOf(state, w).by}`
+              )}
+            </span>
+          </button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              restoreWorker(setState, w, owner)
+              toast.add({
+                type: "success",
+                title: t(`${w.name} is back on the roster`, `${w.name} regresó a la lista`),
+              })
+            }}
+          >
+            <HugeiconsIcon icon={Undo02Icon} strokeWidth={2} data-icon="inline-start" />
+            {t("Restore", "Regresar")}
+          </Button>
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -220,6 +428,7 @@ export function RosterDialogs({
   onRemoveClose: () => void
 }) {
   const t = useT()
+  const { live, profile } = usePrototype()
   return (
     <>
       <WorkerDialog
@@ -241,10 +450,15 @@ export function RosterDialogs({
               )}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {t(
-                "They will not get payday check-ins. You can add them again at any time.",
-                "No recibirá check-ins el día de pago. Puedes volver a agregarla cuando quieras."
-              )}
+              {live
+                ? t(
+                    "They stop getting texts right away. Their past check-ins stay in the record, and you can restore them from Removed on the roster.",
+                    "Deja de recibir mensajes de inmediato. Sus check-ins anteriores se quedan en el registro, y puedes regresarla desde Quitados en la lista."
+                  )
+                : t(
+                    "They will not get payday check-ins. You can add them again at any time.",
+                    "No recibirá check-ins el día de pago. Puedes volver a agregarla cuando quieras."
+                  )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -256,10 +470,13 @@ export function RosterDialogs({
               onClick={() => {
                 const gone = removing
                 if (!gone) return
-                setState((s) => ({
-                  ...s,
-                  workers: s.workers.filter((w) => w.id !== gone.id),
-                }))
+                // once check-ins are on, removing keeps the person (and their record) under Removed
+                if (live) removeWorker(setState, gone, profile.contactName || t("Owner", "Dueño"))
+                else
+                  setState((s) => ({
+                    ...s,
+                    workers: s.workers.filter((w) => w.id !== gone.id),
+                  }))
                 onRemoveClose()
                 toast.add({
                   title: t(
@@ -283,17 +500,43 @@ export function RosterRows({
   rows,
   onEdit,
   onRemove,
+  statuses,
+  onOpen,
 }: {
   rows: RosterRow[]
   onEdit?: (w: Worker) => void
   onRemove?: (w: Worker) => void
+  /** once check-ins are on: each person's consent status */
+  statuses?: Map<string, StatusInfo>
+  /** opens a person's details and consent history */
+  onOpen?: (w: Worker) => void
 }) {
   const t = useT()
-  const status = (r: RosterRow) =>
-    r.issue ? (
+  const status = (r: RosterRow) => {
+    const info = statuses?.get(r.id)
+    return r.issue ? (
       <Badge variant="warning">{r.issue}</Badge>
+    ) : info ? (
+      <span className="flex flex-col items-start gap-0.5">
+        <StatusBadge status={info.status} />
+        <span className="type-small text-muted-foreground">{statusLine(t, info)}</span>
+      </span>
     ) : (
       <span className="text-muted-foreground">{t("Ready", "Lista")}</span>
+    )
+  }
+  const name = (r: RosterRow, fallback: React.ReactNode) =>
+    onOpen ? (
+      <button
+        type="button"
+        onClick={() => onOpen(r)}
+        className="text-left underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
+        aria-label={t(`${r.name}: details and consent history`, `${r.name}: datos e historial de consentimiento`)}
+      >
+        {r.name || fallback}
+      </button>
+    ) : (
+      r.name || fallback
     )
   const actions = (r: RosterRow) =>
     onEdit &&
@@ -339,7 +582,7 @@ export function RosterRows({
           <TableBody>
             {rows.map((r) => (
               <TableRow key={r.id}>
-                <TableCell className="font-medium">{r.name || dash}</TableCell>
+                <TableCell className="font-medium">{name(r, dash)}</TableCell>
                 <TableCell className="tabular-nums">{r.mobile || dash}</TableCell>
                 <TableCell>{r.language ? languageLabel(r.language) : dash}</TableCell>
                 <TableCell>{r.location || dash}</TableCell>
@@ -356,7 +599,7 @@ export function RosterRows({
         {rows.map((r) => (
           <li key={r.id} className="flex items-start justify-between gap-3 border-b py-4">
             <div className="min-w-0">
-              <p className="type-label">{r.name || t("Name not given", "Sin nombre")}</p>
+              <p className="type-label">{name(r, t("Name not given", "Sin nombre"))}</p>
               <p className="type-small mt-0.5 text-muted-foreground tabular-nums">
                 {r.mobile || t("No mobile number", "Sin número de celular")}
               </p>
@@ -369,7 +612,7 @@ export function RosterRows({
                   .filter(Boolean)
                   .join(" · ")}
               </p>
-              {r.issue && <div className="mt-2">{status(r)}</div>}
+              {(r.issue || statuses) && <div className="mt-2">{status(r)}</div>}
             </div>
             {actions(r)}
           </li>
@@ -451,21 +694,27 @@ export function useRosterUpload({
     setMapping(null)
   }
 
+  const { live } = usePrototype()
   const importRows = () => {
-    setState((s) => ({
-      ...s,
-      workers: [
-        ...s.workers,
-        ...preview.map((r) => ({
-          id: newId(),
-          name: r.name,
-          mobile: r.mobile,
-          language: r.language,
-          location: r.location,
-          manager: r.manager,
-        })),
-      ],
+    const added: Worker[] = preview.map((r) => ({
+      id: newId(),
+      name: r.name,
+      mobile: r.mobile,
+      language: r.language,
+      location: r.location,
+      manager: r.manager,
+      ...(r.email ? { email: r.email } : {}),
     }))
+    setState((s) => ({ ...s, workers: [...s.workers, ...added] }))
+    // added after check-ins are on: each gets an invite now, and texts only after a yes
+    if (live)
+      for (const w of added)
+        appendConsent(setState, w.id, {
+          kind: "invited",
+          how: "owner",
+          channels: w.email ? ["text", "email"] : ["text"],
+          fresh: true,
+        })
     toast.add({
       type: "success",
       title: t(

@@ -3,6 +3,7 @@
 // Prototype state. There is no backend: everything lives in this browser's
 // localStorage, so a walkthrough survives a reload and "Start over" clears it.
 import { useSyncExternalStore } from "react"
+import type { ConsentEvent, RemovedWorker } from "./consent"
 
 export type Schedule = "weekly" | "biweekly" | "semimonthly" | "monthly" | "custom"
 
@@ -28,6 +29,8 @@ export type Worker = {
   language: string
   location: string
   manager: string
+  /** optional: the invite goes by email too when there is one */
+  email?: string
 }
 
 export type State = {
@@ -42,6 +45,10 @@ export type State = {
    * note, the date (yyyy-mm-dd) and the time of day it was saved.
    */
   addressed?: Record<string, AddressedNote>
+  /** every worker's consent events, one append-only list (see consent.ts) */
+  consentLog?: ConsentEvent[]
+  /** people taken off the roster: no more texts, their past check-ins stay on record */
+  removed?: RemovedWorker[]
 }
 
 export type AddressedNote = { note: string; on: string; at: string }

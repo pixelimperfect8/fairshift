@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/empty"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { newId, setState } from "../_lib/store"
+import { sampleRemoved } from "../_lib/consent"
 
 // ---- dates --------------------------------------------------------------------
 
@@ -80,6 +81,8 @@ export function loadSampleDashboard() {
     live: true,
     sampleAddressed: false,
     addressed: {},
+    // one person taken off the roster a few paydays back (his past is in consent.ts)
+    removed: [{ ...sampleRemoved, id: newId(), removedOn: "", removedAt: "11:30 AM", removedBy: profile.contactName }],
   }))
   window.scrollTo({ top: 0, behavior: "instant" })
 }

@@ -15,7 +15,10 @@ import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
 
+import { CheckinPage } from "./_components/checkin-page"
+import { ConsentPage } from "./_components/consent-page"
 import { DashboardB } from "./_components/dashboard-b"
+import { PrivacyPage } from "./_components/privacy-page"
 import { loadSampleDashboard } from "./_components/dashboard-shared"
 import { nextStep, rosterReady, stepHref } from "./_components/shell"
 import { plural } from "./_lib/data"
@@ -39,6 +42,9 @@ export default function DashboardPage() {
   if (SINGLE && screen === "business") return <BusinessProfilePage />
   if (SINGLE && screen === "workers") return <WorkersPage />
   if (SINGLE && screen === "review") return <ReviewPage />
+  if (SINGLE && screen === "join") return <ConsentPage />
+  if (SINGLE && screen === "checkin") return <CheckinPage />
+  if (SINGLE && screen === "privacy") return <PrivacyPage />
   return state.live ? <DashboardB state={state} /> : <FirstVisit state={state} />
 }
 

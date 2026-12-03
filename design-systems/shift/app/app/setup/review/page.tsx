@@ -1,6 +1,8 @@
 "use client"
 
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
+import { MessagesDialog, TextThread } from "../../_components/consent-ui"
+import { inviteText, msgLang } from "../../_lib/messages"
 import { Link } from "../../_lib/nav"
 import { useRouter } from "../../_lib/nav"
 
@@ -68,8 +70,8 @@ export default function ReviewPage() {
         ? t("Changes saved", "Cambios guardados")
         : t("First check-in scheduled", "Primer check-in programado"),
       description: t(
-        `${plural(workers.length, "text goes", "texts go")} out ${payday}.`,
-        `${plural(workers.length, "mensaje sale", "mensajes salen")} el ${payday}.`
+        `${plural(workers.length, "invite goes", "invites go")} out now. Check-ins go to everyone who says yes, from ${payday}.`,
+        `${plural(workers.length, "invitación sale", "invitaciones salen")} ahora. Los check-ins llegan a quienes digan que sí, desde el ${payday}.`
       ),
     })
     router.push("/app")
@@ -210,6 +212,8 @@ export default function ReviewPage() {
               "Tres preguntas, más o menos un minuto. Responder es opcional y no tiene que ver con el pago. Cualquiera puede responder STOP para dejar de recibir mensajes."
             )}
           </p>
+
+          <InvitePreview />
         </section>
       </div>
 
@@ -226,6 +230,48 @@ export default function ReviewPage() {
         </Button>
       </StepActions>
     </SetupFrame>
+  )
+}
+
+/**
+ * Before any check-in, each person gets an invite and says yes or no. The
+ * invite as their phone shows it, and the pages its links open, for the first
+ * person on the roster.
+ */
+function InvitePreview() {
+  const t = useT()
+  const state = usePrototype()
+  const [open, setOpen] = useState(false)
+  const worker = state.workers[0]
+  if (!worker) return null
+  const lang = msgLang(worker.language)
+  return (
+    <div className="mt-10 border-t pt-8">
+      <h2 className="type-row">{t("First, an invite", "Primero, una invitación")}</h2>
+      <p className="type-small mt-2 text-muted-foreground">
+        {t(
+          "When you turn check-ins on, each person gets this by text (and email, if you added one). Check-ins only go to people who say yes.",
+          "Al activar los check-ins, cada persona recibe esto por mensaje de texto (y por correo, si lo agregaste). Los check-ins solo llegan a quienes dicen que sí."
+        )}
+      </p>
+      <TextThread
+        className="mt-5"
+        lang={lang}
+        lines={inviteText(lang, worker, state.profile.name).map((text) => ({ from: "fairshift", text }))}
+      />
+      <div className="mt-4 flex flex-col gap-2">
+        <Button variant="outline" onClick={() => setOpen(true)}>
+          {t(`Everything ${firstName(worker.name)} gets`, `Todo lo que recibe ${firstName(worker.name)}`)}
+        </Button>
+        <Button variant="outline" nativeButton={false} render={<Link href={`/app/join?w=${worker.id}`} />}>
+          {t("Preview the consent page", "Ver la página de consentimiento")}
+        </Button>
+        <Button variant="outline" nativeButton={false} render={<Link href={`/app/checkin?w=${worker.id}`} />}>
+          {t("Preview the check-in page", "Ver la página del check-in")}
+        </Button>
+      </div>
+      <MessagesDialog open={open} onOpenChange={setOpen} worker={worker} state={state} />
+    </div>
   )
 }
 
