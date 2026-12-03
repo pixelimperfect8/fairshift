@@ -24,6 +24,8 @@ import { businessList, removeBusiness, useOrg } from "./_lib/org"
 import { Link, SINGLE, useScreen } from "./_lib/nav"
 import { usePrototype, type State } from "./_lib/store"
 import BusinessProfilePage from "./setup/business/page"
+import { JoinPage } from "./_components/join-page"
+import { TeamPage } from "./_components/team-page"
 import ReviewPage from "./setup/review/page"
 import WorkersPage from "./setup/workers/page"
 
@@ -39,6 +41,8 @@ export default function DashboardPage() {
   if (SINGLE && screen === "business") return <BusinessProfilePage />
   if (SINGLE && screen === "workers") return <WorkersPage />
   if (SINGLE && screen === "review") return <ReviewPage />
+  if (SINGLE && screen === "team") return <TeamPage />
+  if (SINGLE && screen === "join") return <JoinPage />
   return state.live ? <DashboardB state={state} /> : <FirstVisit state={state} />
 }
 

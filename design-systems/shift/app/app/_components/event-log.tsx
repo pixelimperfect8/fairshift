@@ -375,14 +375,29 @@ function StickyHead(props: React.ComponentProps<"div">) {
 export function EventLog({
   state,
   className,
+  allow,
 }: {
   state: State
   className?: string
+  /**
+   * What the person viewing may see (see _lib/access.ts): events, and the
+   * people listed as not replying to a check-in. Leave out to show everything.
+   */
+  allow?: { event: (e: LogEvent) => boolean; person: (name: string, location: string) => boolean }
 }) {
   const t = useT()
   const { profile, workers } = state
   const { paydays } = buildLedger(state)
-  const events = useMemo(() => buildEvents(state, t), [state, t])
+  const events = useMemo(() => {
+    const all = buildEvents(state, t)
+    if (!allow) return all
+    const where = new Map(workers.map((w) => [w.name, w.location]))
+    return all.filter(allow.event).map((e) =>
+      e.quiet
+        ? { ...e, quiet: e.quiet.filter((n) => allow.person(n, where.get(n) ?? "")) }
+        : e
+    )
+  }, [state, t, allow, workers])
   const [filter, setFilter] = useState<Filter>("all")
   const [payday, setPayday] = useState("")
   const [query, setQuery] = useState("")

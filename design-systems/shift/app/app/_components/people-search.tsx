@@ -30,11 +30,18 @@ import {
 
 import { formatDate, languageLabel, plural } from "../_lib/data"
 import { useT } from "../_lib/i18n"
-import { buildLedger, checkinThread } from "../_lib/ledger"
+import { buildLedger, checkinThread, type Checkin, type ConcernDetail } from "../_lib/ledger"
 import type { State, Worker } from "../_lib/store"
 import { AnswerMarks, Collapsible, summaryText, ThreadView } from "./record"
 
-export function PeopleSearch({ state }: { state: State }) {
+/** What the person viewing may see (see _lib/access.ts); leave out for everything. */
+export type SearchAllow = {
+  person: (w: Worker) => boolean
+  concern: (c: ConcernDetail) => boolean
+  checkin: (c: Checkin) => boolean
+}
+
+export function PeopleSearch({ state, allow }: { state: State; allow?: SearchAllow }) {
   const t = useT()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
@@ -63,7 +70,8 @@ export function PeopleSearch({ state }: { state: State }) {
   const q = query.trim().toLowerCase()
   const matches = state.workers.filter(
     (w) =>
-      !q || `${w.name} ${w.location} ${w.manager}`.toLowerCase().includes(q)
+      (!allow || allow.person(w)) &&
+      (!q || `${w.name} ${w.location} ${w.manager}`.toLowerCase().includes(q))
   )
 
   return (
@@ -85,6 +93,7 @@ export function PeopleSearch({ state }: { state: State }) {
             <PersonRecord
               state={state}
               person={person}
+              allow={allow}
               onBack={() => setPerson(null)}
             />
           ) : (
@@ -172,19 +181,23 @@ export function PeopleSearch({ state }: { state: State }) {
 function PersonRecord({
   state,
   person,
+  allow,
   onBack,
 }: {
   state: State
   person: Worker
+  allow?: SearchAllow
   onBack: () => void
 }) {
   const t = useT()
   const { checkins, concerns } = useMemo(() => buildLedger(state), [state])
   const mine = checkins
-    .filter((c) => c.worker.name === person.name)
+    .filter((c) => c.worker.name === person.name && (!allow || allow.checkin(c)))
     .sort((a, b) => b.payday.localeCompare(a.payday))
-  const raised = concerns.filter((c) =>
-    c.threads.some((th) => th.worker.name === person.name)
+  const raised = concerns.filter(
+    (c) =>
+      c.threads.some((th) => th.worker.name === person.name) &&
+      (!allow || allow.concern(c))
   )
   const answered = mine.filter((c) => c.answered).length
   const [openKey, setOpenKey] = useState<string | null>(null)

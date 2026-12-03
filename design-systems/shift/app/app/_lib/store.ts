@@ -4,6 +4,8 @@
 // localStorage, so a walkthrough survives a reload and "Start over" clears it.
 import { useSyncExternalStore } from "react"
 
+import type { Team } from "./team"
+
 export type Schedule = "weekly" | "biweekly" | "semimonthly" | "monthly" | "custom"
 
 export type Location = { id: string; name: string }
@@ -44,9 +46,15 @@ export type State = {
   addressed?: Record<string, AddressedNote>
   /** Statements and the record downloaded, oldest first; append-only (see _lib/statement.ts). */
   exports?: ExportEntry[]
+  /**
+   * The people who can open the dashboard (_lib/team.ts). Older saved states
+   * have none: teamOf() makes the profile's contact the first owner.
+   */
+  team?: Team
 }
 
-export type AddressedNote = { note: string; on: string; at: string }
+/** `by` is the team member who wrote it; older notes have none (the main owner). */
+export type AddressedNote = { note: string; on: string; at: string; by?: string }
 
 export type ExportEntry = {
   /** the statement's key: a payday (yyyy-mm-dd), "from..to" for a full record, or "record" */

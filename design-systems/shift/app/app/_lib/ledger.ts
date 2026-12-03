@@ -19,6 +19,7 @@ import {
   type Reply,
   type Topic,
 } from "./questions"
+import { noteAuthor, sentToNames } from "./team"
 
 // ---- questions ----------------------------------------------------------------
 
@@ -244,6 +245,8 @@ export type ConcernDetail = Concern & {
   sentTo: string
   /** when it was marked addressed, as a time of day */
   addressedAt?: string
+  /** who wrote the note that marked it addressed (team.ts) */
+  addressedBy?: string
 }
 
 // ---- building it all ----------------------------------------------------------
@@ -269,7 +272,6 @@ export function buildRecordData(state: State) {
   const { profile, workers, addressed = {} } = state
   const { paydays, concerns } = buildHistory(state)
   const managers = new Set(workers.map((w) => w.manager).filter(Boolean))
-  const owner = profile.contactName || "the owner"
   const person = (w: Worker): Person => ({ name: w.name, language: w.language, location: w.location, manager: w.manager })
 
   // who raised each concern: people who manage no one, Spanish speakers first
@@ -343,7 +345,8 @@ export function buildRecordData(state: State) {
       topic,
       threads,
       namesManager,
-      sentTo: owner,
+      sentTo: sentToNames(state, { where: c.where, namesManager, raisedBy: threads.map((t) => t.worker.name) }),
+      addressedBy: c.addressedOn ? noteAuthor(state, c.id) : undefined,
       addressedAt: c.addressedOn
         ? (addressed[c.id]?.at ??
           (c.addressedOn === c.raised
@@ -447,7 +450,7 @@ export function buildLedger(state: State) {
         kind: "addressed",
         title: c.what,
         detail: c.did,
-        by: owner,
+        by: c.addressedBy ?? owner,
         where: c.where,
         concernId: c.id,
       })

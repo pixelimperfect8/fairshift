@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/empty"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { newId, setState } from "../_lib/store"
+import { sampleTeam } from "../_lib/team"
 
 // ---- dates --------------------------------------------------------------------
 
@@ -81,6 +82,7 @@ export function loadSampleDashboard() {
     live: true,
     sampleAddressed: false,
     addressed: {},
+    team: sampleTeam(),
   }))
   window.scrollTo({ top: 0, behavior: "instant" })
 }
@@ -234,11 +236,14 @@ export function AllClear({
   nextPayday,
   workers,
   onRecords,
+  where,
 }: {
   paydays: number
   nextPayday: string
   workers: number
   onRecords: () => void
+  /** for someone who sees only some locations: their names, so it doesn't claim the whole business is clear */
+  where?: string
 }) {
   const t = useT()
   return (
@@ -259,7 +264,10 @@ export function AllClear({
           {t("Nothing needs your attention.", "Nada necesita tu atención.")}
         </EmptyTitle>
         <EmptyDescription>
-          {t(
+          {where ? t(
+            `Nothing is open at ${where}. The next check-in goes out ${formatDate(nextPayday)} to ${workers} workers.`,
+            `No hay nada abierto en ${where}. El próximo check-in sale el ${formatDate(nextPayday)} a ${workers} trabajadores.`
+          ) : t(
             `Every concern from ${paydays} paydays is addressed. The next check-in goes out ${formatDate(nextPayday)} to ${workers} workers.`,
             `Cada inquietud de ${paydays} días de pago está atendida. El próximo check-in sale el ${formatDate(nextPayday)} a ${workers} trabajadores.`
           )}

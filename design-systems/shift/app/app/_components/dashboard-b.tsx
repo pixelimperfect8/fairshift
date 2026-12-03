@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 
@@ -26,8 +26,10 @@ import {
   ConcernAccordion,
   ExportButton,
   LockLine,
-  RoutingRule,
 } from "./record"
+import { accessFor } from "../_lib/access"
+import { activeMembers, displayName, joinNames, teamOf } from "../_lib/team"
+import { InviteNudge, TeamRouting } from "./team-parts"
 
 /**
  * The set-up dashboard: what needs you first, as a list to work through with one concern
@@ -44,13 +46,36 @@ export function DashboardB({ state }: { state: State }) {
   const { entries, concerns, paydays, replies, since } =
     buildLedger(state)
   const t = useT()
+  // what the person viewing may see and do, by their role on the team
+  const access = accessFor(state)
   // the location chosen in the business menu narrows what needs you and the roster
   const chosen = useLocationFilter()
-  const scope = profile.locations.some((l) => l.name === chosen) ? chosen : ""
+  const scope =
+    profile.locations.some((l) => l.name === chosen) && access.seesLocation(chosen) ? chosen : ""
   const open = concerns.filter(
-    (c) => !c.addressedOn && (!scope || c.where === scope)
+    (c) => !c.addressedOn && (!scope || c.where === scope) && access.seesConcern(c)
   )
-  const crew = scope ? workers.filter((w) => w.location === scope) : workers
+  const crew = workers.filter((w) => (!scope || w.location === scope) && access.seesWorker(w))
+  // the record, narrowed the same way: memoised on who is viewing, so it isn't rebuilt each render
+  const allow = useMemo(() => {
+    const a = accessFor(state)
+    return {
+      event: (e: { kind: string; where?: string; concern?: Parameters<typeof a.seesConcern>[0]; checkin?: Parameters<typeof a.seesCheckin>[0] }) =>
+        (!e.concern || a.seesConcern(e.concern)) &&
+        (!e.checkin || a.seesCheckin(e.checkin)) &&
+        (e.kind === "check-in" || !e.where || a.seesLocation(e.where)),
+      person: (name: string, location: string) =>
+        a.seesLocation(location) && a.self?.name !== name,
+    }
+  }, [state])
+  const team = teamOf(state)
+  const handlers = activeMembers(team).filter((m) => m.role === "owner" || m.role === "admin")
+  const readOnly = access.canAddress
+    ? undefined
+    : t(
+        `As a viewer you can read this, but not mark it addressed. ${joinNames(handlers.map(displayName))} can.`,
+        `Como observador puedes leer esto, pero no marcarla como atendida. ${joinNames(handlers.map(displayName))} sí puede${handlers.length > 1 ? "n" : ""}.`
+      )
 
   const [view, setView] = useState<DashView>("needs")
   // the Roster tab: its list, or a step of uploading more; and the add/edit dialog,
@@ -81,8 +106,8 @@ export function DashboardB({ state }: { state: State }) {
   const [inlineHidden, setInlineHidden] = useState(false)
   const barActions =
     view === "records" ? (
-      <ExportButton state={state} />
-    ) : view === "roster" && rosterStep === "list" ? (
+      access.canExport ? <ExportButton state={state} /> : undefined
+    ) : view === "roster" && rosterStep === "list" && access.canEditRoster ? (
       <AddPersonButton onClick={() => setEditing("new")} />
     ) : undefined
   const tracked = barActions ? view : null
@@ -124,7 +149,12 @@ export function DashboardB({ state }: { state: State }) {
             )}
           </p>
           <h1 className="mt-3 max-w-[52rem] type-heading">
-            {open.length
+            {open.length && !access.canAddress
+              ? t(
+                  `${open.length === 1 ? "One concern is" : `${open.length} concerns are`} open.`,
+                  `${open.length === 1 ? "Hay una inquietud abierta" : `Hay ${open.length} inquietudes abiertas`}.`
+                )
+              : open.length
               ? t(
                   `${open.length === 1 ? "One concern needs" : `${open.length} concerns need`} you.`,
                   `${open.length === 1 ? "Una inquietud te necesita" : `${open.length} inquietudes te necesitan`}.`
@@ -136,15 +166,22 @@ export function DashboardB({ state }: { state: State }) {
                     "Here is what your crew wrote.",
                     "Esto es lo que escribió tu cuadrilla."
                   )
-                : t(
+                : access.locations
+                  ? t(
+                      `Nothing is open at ${joinNames(access.locations)}.`,
+                      `No hay nada abierto en ${joinNames(access.locations)}.`
+                    )
+                  : t(
                     `Every concern from ${paydays.length} paydays is addressed.`,
                     `Cada inquietud de ${paydays.length} días de pago está atendida.`
                   )}
             </span>
           </h1>
-          <div className="mt-8">
-            <ExportButton state={state} />
-          </div>
+          {access.canExport && (
+            <div className="mt-8">
+              <ExportButton state={state} />
+            </div>
+          )}
         </div>
       </div>
 
@@ -161,14 +198,21 @@ export function DashboardB({ state }: { state: State }) {
       {view === "needs" && (
         <section aria-label={t("Needs you", "Te necesita")}>
           <div className="fs-wrap py-12 sm:py-16">
+            <InviteNudge state={state} />
             {open.length ? (
-              <ConcernAccordion concerns={open} owner={profile.contactName} />
+              <ConcernAccordion
+                concerns={open}
+                owner={profile.contactName}
+                author={{ id: access.me.id, name: displayName(access.me) }}
+                readOnly={readOnly}
+              />
             ) : (
               <AllClear
                 paydays={paydays.length}
                 nextPayday={profile.nextPayday}
-                workers={workers.length}
+                workers={crew.length}
                 onRecords={() => setView("records")}
+                where={access.locations ? joinNames(access.locations) : undefined}
               />
             )}
           </div>
@@ -189,14 +233,16 @@ export function DashboardB({ state }: { state: State }) {
               </div>
             </div>
             <div ref={inlineRef} className="flex shrink-0 gap-2">
-              <ExportButton state={state} />
+              {access.canExport && <ExportButton state={state} />}
             </div>
           </div>
 
-          <EventLog state={state} className="mt-8" />
+          <EventLog state={state} className="mt-8" allow={allow} />
 
-          <RoutingRule
-            owner={profile.contactName}
+          <TeamRouting
+            state={state}
+            only={access.locations}
+            link={access.canManageTeam}
             className="mt-8 border-t pt-6"
           />
         </main>
@@ -212,6 +258,8 @@ export function DashboardB({ state }: { state: State }) {
           onRemove={setRemoving}
           actionsRef={inlineRef}
           only={scope}
+          visible={access.seesWorker}
+          readOnly={!access.canEditRoster}
         />
       )}
 
@@ -246,8 +294,14 @@ function RosterTab({
   onRemove,
   actionsRef,
   only,
+  visible,
+  readOnly,
 }: {
   state: State
+  /** who the person viewing may see on the roster */
+  visible: (w: Worker) => boolean
+  /** a role that can't change the roster sees it read only */
+  readOnly: boolean
   /** a location to narrow the list to, or "" for everyone */
   only: string
   step: RosterStep
@@ -288,8 +342,11 @@ function RosterTab({
   // and an empty roster opens on the ways in, as setup does
   const shown =
     ((step === "map" || step === "preview") && !(upload.sheet && upload.mapping)) ||
-    (step === "list" && !workers.length)
-      ? "upload"
+    (step === "list" && !workers.length) ||
+    (readOnly && step !== "list")
+      ? readOnly
+        ? "list"
+        : "upload"
       : step
 
   return (
@@ -299,15 +356,27 @@ function RosterTab({
       className="fs-wrap py-12 sm:py-16"
     >
       {shown === "list" && (
-        <RosterList
-          workers={only ? workers.filter((w) => w.location === only) : workers}
-          locations={locations}
-          onAdd={onAdd}
-          onUpload={() => go("upload")}
-          onEdit={onEdit}
-          onRemove={onRemove}
-          actionsRef={actionsRef}
-        />
+        <>
+          {readOnly && (
+            <p className="mb-6 type-small text-muted-foreground">
+              {t(
+                "You can see the roster but not change it. Owners and admins add and remove people, so no one is taken off the check-in by the person they might complain about.",
+                "Puedes ver la lista pero no cambiarla. Los dueños y administradores agregan y quitan personas, para que nadie salga del check-in por decisión de la persona de quien podría quejarse."
+              )}
+            </p>
+          )}
+          <RosterList
+            workers={workers.filter((w) => (!only || w.location === only) && visible(w))}
+            locations={locations}
+            {...(!readOnly && {
+              onAdd,
+              onUpload: () => go("upload"),
+              onEdit,
+              onRemove,
+            })}
+            actionsRef={actionsRef}
+          />
+        </>
       )}
 
       {shown === "upload" && (
