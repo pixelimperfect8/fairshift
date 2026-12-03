@@ -35,7 +35,7 @@ import { toast } from "@/components/ui/toast"
 
 import { formatDate, languageLabel, todayISO } from "../_lib/data"
 import { useLang, useT } from "../_lib/i18n"
-import { setLocationFilter, useLocationFilter } from "../_lib/org"
+import { useLocationFilter } from "../_lib/org"
 import {
   buildRange,
   buildStatements,
@@ -94,35 +94,9 @@ export function StatementsTab({ state }: { state: State }) {
       aria-label={t("Statements", "Informes")}
       className="fs-wrap py-12 sm:py-16"
     >
-      <div className="max-w-[44rem]">
-        {/* the tab already says "Statements": no heading that repeats it */}
-        <p className="type-small text-muted-foreground">
-          {t(
-            "One for each pay period: what was asked, who answered, what was raised, what you did and when it closed. Every entry is dated and can't be edited.",
-            "Uno por cada periodo de pago: qué se preguntó, quién respondió, qué se planteó, qué hiciste y cuándo se cerró. Cada entrada tiene fecha y no se puede editar."
-          )}
-        </p>
-        <p className="mt-2 type-small text-muted-foreground">
-          {location ? (
-            <>
-              {t(`${location} only`, `Solo ${location}`)} ·{" "}
-              <button
-                type="button"
-                className="text-foreground underline-offset-4 hover:underline"
-                onClick={() => setLocationFilter("")}
-              >
-                {t("Show all locations", "Ver todos los lugares")}
-              </button>
-            </>
-          ) : (
-            scopeLabel({ location, locations: state.profile.locations.map((l) => l.name).filter(Boolean) })
-          )}
-        </p>
-      </div>
-
       {/* the full record packet */}
       {full && (
-        <div className="mt-8 rounded-xl bg-white p-5 shadow-[var(--shadow-soft)] sm:p-6">
+        <div className="rounded-xl bg-white p-5 shadow-[var(--shadow-soft)] sm:p-6">
           <div className="flex items-start gap-4">
             <IconTile icon={FileLockIcon} />
             <div className="min-w-0 flex-1">
