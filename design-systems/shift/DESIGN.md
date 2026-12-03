@@ -51,6 +51,8 @@ controls:
 
 # Shift
 
+> Product screens (the employer prototype) also follow [PRODUCT-RULES.md](PRODUCT-RULES.md): rules from design review that override this file where they differ, for example the soft warm shadow on raised panels and tabs instead of long pages.
+
 ## Overview
 
 Shift is the design system behind FairShift, a payday check-in for hourly teams. The product is a text message, the buyer is a small-business owner, and the subject is employment law, so the system is plain, serious and human. It leads with photographs of people at work, speaks in two tones of one typeface, and separates things with hairlines instead of boxes. Blue is the only colour, and it means "act here".

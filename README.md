@@ -80,6 +80,8 @@ Then open http://localhost:3920/app.
 - **Skip setup:** the first visit has a link that loads the sample farm and opens the dashboard.
 - **One-page build:** building with `NEXT_PUBLIC_PROTOTYPE_SINGLE=1` keeps every screen on one page and switches between them with the URL hash. Use it for a copy that has to run as a single static file.
 
+Every product screen follows `design-systems/shift/PRODUCT-RULES.md`, the rules distilled from design review (tabs instead of long pages, sticky tab bars, say less, soft warm surfaces, design-system menus, dark mode and phone width). Check new screens against it.
+
 Where things are, under `design-systems/shift/app/app`:
 
 - `page.tsx` and `setup/*/page.tsx`: the screens.
