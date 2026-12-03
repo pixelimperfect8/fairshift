@@ -46,7 +46,7 @@ import {
   roleName,
   teamOf,
 } from "../_lib/team"
-import { PrototypeMark } from "./prototype-hint"
+import { PrototypeMark, PrototypeTip } from "./prototype-hint"
 import { RosterNote } from "./team-parts"
 
 export function JoinPage() {
@@ -113,13 +113,18 @@ function Accept({ memberId }: { memberId: string }) {
     <>
       <div className="fs-band-blue">
         <div className="fs-wrap py-12 sm:py-16">
-          <p className="flex items-center gap-2 type-small text-muted-foreground">
-            <PrototypeMark />
-            {t(
-              "Prototype: the page the invitation link opens. Accepting switches the dashboard to this person’s view.",
-              "Prototipo: la página que abre el enlace de la invitación. Al aceptar, el panel cambia a la vista de esta persona."
+          {/* the prototype note says so in one word; the detail is its tooltip */}
+          <PrototypeTip
+            text={t(
+              "The page the invitation link opens. Accepting switches the dashboard to this person’s view. It won’t be in the product as a preview.",
+              "La página que abre el enlace de la invitación. Al aceptar, el panel cambia a la vista de esta persona. No estará así en el producto."
             )}
-          </p>
+          >
+            <button type="button" className="flex w-fit items-center rounded-md type-small text-muted-foreground">
+              <PrototypeMark />
+              {t("Prototype: invitation link", "Prototipo: enlace de invitación")}
+            </button>
+          </PrototypeTip>
           <h1 className="mt-3 max-w-[52rem] type-heading">
             {t(`Join ${c.business}.`, `Únete a ${c.business}.`)}{" "}
             <span className="dim">

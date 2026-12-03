@@ -176,21 +176,21 @@ function CheckinBody({
         </p>
       )}
 
-      {/* progress marks, as the design system draws them: hairlines that fill from the left */}
+      {/* the step name above its progress marks: hairlines that fill from the left */}
+      <p className="mb-3 type-small text-muted-foreground" aria-live="polite">
+        {w(`Question ${step + 1} of ${total}`, `Pregunta ${step + 1} de ${total}`)}
+      </p>
       <div aria-hidden className="grid gap-2" style={{ gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))` }}>
         {questions.map((_, i) => (
           <span key={i} className={cn("block h-0.5", i <= step ? "bg-primary" : "bg-foreground/10")} />
         ))}
       </div>
-      <p className="mt-3 type-small text-muted-foreground" aria-live="polite">
-        {w(`Question ${step + 1} of ${total}`, `Pregunta ${step + 1} de ${total}`)}
-      </p>
 
       {followUp ? (
         <FollowUp onDone={finishFollowUp} />
       ) : (
         <section aria-labelledby="question">
-          <h1 id="question" className="mt-4 type-step" lang={lang}>
+          <h1 id="question" className="mt-6 type-step" lang={lang}>
             {lang === "es" ? q.es : q.en}
           </h1>
           {q.kind === "yes-no" ? (

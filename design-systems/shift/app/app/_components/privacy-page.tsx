@@ -87,6 +87,7 @@ function WorkerNotice() {
       <Draft />
       <div className="mt-8">
         <FactRows
+          collapsible
           rows={[
             {
               title: w("Who we are", "Quiénes somos"),
@@ -193,6 +194,7 @@ function OwnerNotice() {
       <Draft />
       <div className="mt-8">
         <FactRows
+          collapsible
           rows={[
             {
               title: w("What we hold", "Qué guardamos"),

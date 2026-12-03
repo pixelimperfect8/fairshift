@@ -538,7 +538,7 @@ export function ConcernPanel({
       {/* how long it has been open, the urgent alert and the reminders (alerts.ts) */}
       {isOpen && (
         <div className={header ? "mt-4" : ""}>
-          <ConcernClock concern={concern} />
+          <ConcernClock concern={concern} age={header} />
         </div>
       )}
 

@@ -4,14 +4,20 @@
 // roles and alerts, invitations waiting, people no longer on the team, what
 // each role can do, and a dated history of who changed what. Owners and admins
 // manage it; anyone else sees their own access and sets their own alerts.
-import { useEffect, useState } from "react"
+// Like the dashboard, it is a band and a pinned tab bar, never one long page.
+import { useEffect, useRef, useState } from "react"
 import { cn } from "cn"
 import { HugeiconsIcon } from "@hugeicons/react"
 import {
   Alert02Icon,
+  ArrowDown01Icon,
+  ArrowLeft01Icon,
   Clock01Icon,
+  InformationCircleIcon,
+  Mail01Icon,
   MoreHorizontalIcon,
   Notification01Icon,
+  Shield01Icon,
   Tick02Icon,
   UserAdd01Icon,
   UserMultiple02Icon,
@@ -34,6 +40,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty"
 import { toast } from "@/components/ui/toast"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 
 import { accessFor } from "../_lib/access"
 import { formatDate, formatPhone, isPhone, plural } from "../_lib/data"
@@ -85,6 +92,8 @@ import {
   useNotifyLine,
 } from "./team-parts"
 import { MessagesWeSend } from "./concern-messages"
+import { Collapsible } from "./record"
+import { BandTabs, StickyBand, useCovered, type BandTab } from "./dashboard-shared"
 
 export function TeamPage() {
   const state = usePrototype()
@@ -92,7 +101,28 @@ export function TeamPage() {
   return access.canManageTeam ? <ManageTeam state={state} /> : <YourAccess state={state} />
 }
 
+/** The band's small line: the business, as a way back to the dashboard, then the page. */
+function Eyebrow({ name, page }: { name: string; page: string }) {
+  const t = useT()
+  return (
+    <p className="flex flex-wrap items-center gap-x-1.5 type-small text-muted-foreground">
+      <Link
+        href="/app"
+        aria-label={t(`${name}, back to the dashboard`, `${name}, volver al panel`)}
+        className="-ml-1 inline-flex items-center gap-1 rounded-sm px-1 transition-colors hover:text-foreground"
+      >
+        <HugeiconsIcon icon={ArrowLeft01Icon} strokeWidth={2} aria-hidden className="size-3.5" />
+        {name}
+      </Link>
+      <span aria-hidden>·</span>
+      <span>{page}</span>
+    </p>
+  )
+}
+
 // ---- owners and admins --------------------------------------------------------------
+
+type TeamView = "people" | "invites" | "alerts" | "history"
 
 function ManageTeam({ state }: { state: State }) {
   const t = useT()
@@ -104,6 +134,7 @@ function ManageTeam({ state }: { state: State }) {
   const alone = people.length === 1 && waiting.length === 0
   const concernIds = buildRecordData(state).concerns.map((c) => c.id)
 
+  const [view, setView] = useState<TeamView>("people")
   // arriving from the dashboard's "Invite someone": the sheet starts open
   const [inviting, setInviting] = useState(inviteRequested)
   const [editing, setEditing] = useState<Member | null>(null)
@@ -111,6 +142,10 @@ function ManageTeam({ state }: { state: State }) {
   const [previewing, setPreviewing] = useState<Member | null>(null)
   const [transferring, setTransferring] = useState(false)
   useEffect(() => clearInviteRequest(), [])
+
+  // the band's one action joins the pinned tab bar once the band has covered it
+  const inviteRef = useRef<HTMLDivElement>(null)
+  const covered = useCovered(inviteRef)
 
   // a manager left without locations, after a location was removed
   const stranded = team.members.filter(
@@ -124,13 +159,30 @@ function ManageTeam({ state }: { state: State }) {
     transfer: () => setTransferring(true),
   }
 
+  const tabs: BandTab<TeamView>[] = [
+    { value: "people", icon: UserMultiple02Icon, label: t("People", "Personas"), count: people.length },
+    {
+      value: "invites",
+      icon: Mail01Icon,
+      label: t("Invitations", "Invitaciones"),
+      count: waiting.length || undefined,
+      // an expired invitation waits on someone to resend it
+      tone: waiting.some(isExpired) ? "warning" : "quiet",
+    },
+    {
+      value: "alerts",
+      icon: Notification01Icon,
+      label: t("Alerts and messages", "Avisos y mensajes"),
+      short: t("Alerts", "Avisos"),
+    },
+    { value: "history", icon: Clock01Icon, label: t("History", "Historial") },
+  ]
+
   return (
     <>
-      <div className="fs-band-blue">
+      <StickyBand>
         <div className="fs-wrap py-12 sm:py-16">
-          <p className="type-small text-muted-foreground">
-            {state.profile.name} · {t("Team and access", "Equipo y acceso")}
-          </p>
+          <Eyebrow name={state.profile.name} page={t("Team and access", "Equipo y acceso")} />
           <h1 className="mt-3 max-w-[52rem] type-heading">
             {alone
               ? t("Just you so far.", "Por ahora, solo tú.")
@@ -144,7 +196,7 @@ function ManageTeam({ state }: { state: State }) {
                 : t("Each one sees what their role allows.", "Cada quien ve lo que su rol permite.")}
             </span>
           </h1>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+          <div ref={inviteRef} className="mt-8 w-fit max-sm:w-full">
             <Button
               size="lg"
               className="bg-white text-primary hover:bg-white/90 max-sm:w-full"
@@ -153,138 +205,165 @@ function ManageTeam({ state }: { state: State }) {
               <HugeiconsIcon icon={UserAdd01Icon} strokeWidth={2} data-icon="inline-start" />
               {t("Invite someone", "Invitar a alguien")}
             </Button>
-            <Button
-              size="lg"
-              variant="ghost"
-              className="max-sm:w-full"
-              nativeButton={false}
-              render={<Link href="/app" />}
-            >
-              {t("Back to dashboard", "Volver al panel")}
-            </Button>
           </div>
         </div>
-      </div>
+      </StickyBand>
 
-      <main className="fs-wrap grid grid-cols-[minmax(0,1fr)] gap-14 py-12 sm:py-16">
-        {stranded.length > 0 && (
-          <div role="status" className="flex items-start gap-3 rounded-xl bg-warning/10 px-5 py-4">
-            <HugeiconsIcon icon={Alert02Icon} strokeWidth={1.75} aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
-            <div className="grid gap-2 type-small">
-              {stranded.map((m) => (
-                <p key={m.id}>
-                  {m.lostLocation
-                    ? t(
-                        `${displayName(m)} managed ${m.lostLocation}, which was removed. They see nothing until you give them a location or change their role.`,
-                        `${displayName(m)} manejaba ${m.lostLocation}, que se quitó. No ve nada hasta que le des un lugar o cambies su rol.`
-                      )
-                    : t(
-                        `${displayName(m)} has no locations, so they see nothing yet.`,
-                        `${displayName(m)} no tiene lugares, así que aún no ve nada.`
-                      )}{" "}
-                  <button type="button" className="font-medium underline-offset-4 hover:underline" onClick={() => setEditing(m)}>
-                    {t("Change access", "Cambiar acceso")}
-                  </button>
-                </p>
-              ))}
-            </div>
-          </div>
+      <BandTabs
+        value={view}
+        onChange={setView}
+        tabs={tabs}
+        label={t("Team and access sections", "Secciones de equipo y acceso")}
+        actions={
+          <Button onClick={() => setInviting(true)}>
+            <HugeiconsIcon icon={UserAdd01Icon} strokeWidth={2} data-icon="inline-start" />
+            {t("Invite someone", "Invitar a alguien")}
+          </Button>
+        }
+        actionsVisible={covered}
+      />
+
+      <main className="fs-wrap grid grid-cols-[minmax(0,1fr)] gap-12 py-12 sm:py-16">
+        {view === "people" && (
+          <>
+            {stranded.length > 0 && (
+              <div role="status" className="flex items-start gap-3 rounded-xl bg-warning/10 px-5 py-4">
+                <HugeiconsIcon icon={Alert02Icon} strokeWidth={1.75} aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+                <div className="grid gap-2 type-small">
+                  {stranded.map((m) => (
+                    <p key={m.id}>
+                      {m.lostLocation
+                        ? t(
+                            `${displayName(m)} managed ${m.lostLocation}, which was removed. They see nothing until you give them a location or change their role.`,
+                            `${displayName(m)} manejaba ${m.lostLocation}, que se quitó. No ve nada hasta que le des un lugar o cambies su rol.`
+                          )
+                        : t(
+                            `${displayName(m)} has no locations, so they see nothing yet.`,
+                            `${displayName(m)} no tiene lugares, así que aún no ve nada.`
+                          )}{" "}
+                      <button type="button" className="font-medium underline-offset-4 hover:underline" onClick={() => setEditing(m)}>
+                        {t("Change access", "Cambiar acceso")}
+                      </button>
+                    </p>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {alone && (
+              <Empty className="rounded-xl bg-white py-12 shadow-[var(--shadow-soft)]">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <HugeiconsIcon icon={UserMultiple02Icon} strokeWidth={1.75} aria-hidden />
+                  </EmptyMedia>
+                  <EmptyTitle>{t("Only you can see concerns right now.", "Ahora solo tú ves las inquietudes.")}</EmptyTitle>
+                  <EmptyDescription>
+                    {t(
+                      "That works for a small crew. As you grow, add an office manager as an admin so concerns don’t wait on you, a lead at each location who sees only their own, or HR as a viewer. You stay in charge: a concern that names a manager comes only to owners and admins.",
+                      "Eso funciona con una cuadrilla pequeña. Al crecer, agrega a quien lleva la oficina como administrador para que nada espere por ti, un encargado en cada lugar que solo ve lo suyo, o a recursos humanos como observador. Tú sigues a cargo: una inquietud que menciona a un encargado llega solo a dueños y administradores."
+                    )}
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            )}
+
+            <section aria-label={t("People", "Personas")}>
+              <ul className="overflow-hidden rounded-xl bg-white shadow-[var(--shadow-soft)]">
+                {people.map((m) => (
+                  <MemberRow key={m.id} member={m} me={me} state={state} actions={actions} />
+                ))}
+              </ul>
+            </section>
+
+            <RolesTable />
+          </>
         )}
 
-        {alone && (
-          <Empty className="rounded-xl bg-white py-12 shadow-[var(--shadow-soft)]">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <HugeiconsIcon icon={UserMultiple02Icon} strokeWidth={1.75} aria-hidden />
-              </EmptyMedia>
-              <EmptyTitle>{t("Only you can see concerns right now.", "Ahora solo tú ves las inquietudes.")}</EmptyTitle>
-              <EmptyDescription>
+        {view === "invites" &&
+          (waiting.length > 0 ? (
+            <section aria-label={t("Invitations", "Invitaciones")}>
+              <p className="type-small text-muted-foreground">
                 {t(
-                  "That works for a small crew. As you grow, add an office manager as an admin so concerns don’t wait on you, a lead at each location who sees only their own, or HR as a viewer. You stay in charge: a concern that names a manager comes only to owners and admins.",
-                  "Eso funciona con una cuadrilla pequeña. Al crecer, agrega a quien lleva la oficina como administrador para que nada espere por ti, un encargado en cada lugar que solo ve lo suyo, o a recursos humanos como observador. Tú sigues a cargo: una inquietud que menciona a un encargado llega solo a dueños y administradores."
+                  "An invitation link works for 7 days. Resend it to start the 7 days again.",
+                  "Un enlace de invitación funciona 7 días. Reenvíalo para empezar los 7 días otra vez."
                 )}
-              </EmptyDescription>
-            </EmptyHeader>
-            <EmptyContent>
-              <Button variant="outline" onClick={() => setInviting(true)}>{t("Invite someone", "Invitar a alguien")}</Button>
-            </EmptyContent>
-          </Empty>
+              </p>
+              <ul className="mt-5 overflow-hidden rounded-xl bg-white shadow-[var(--shadow-soft)]">
+                {waiting.map((m) => (
+                  <MemberRow key={m.id} member={m} me={me} state={state} actions={actions} />
+                ))}
+              </ul>
+            </section>
+          ) : (
+            <Empty className="py-16">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <HugeiconsIcon icon={Mail01Icon} strokeWidth={1.75} aria-hidden />
+                </EmptyMedia>
+                <EmptyTitle>{t("No invitations waiting.", "No hay invitaciones pendientes.")}</EmptyTitle>
+                <EmptyDescription>
+                  {t(
+                    "When you invite someone, their invitation waits here until they join. A link works for 7 days.",
+                    "Cuando invitas a alguien, su invitación espera aquí hasta que se une. Un enlace funciona 7 días."
+                  )}
+                </EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button variant="outline" onClick={() => setInviting(true)}>
+                  {t("Invite someone", "Invitar a alguien")}
+                </Button>
+              </EmptyContent>
+            </Empty>
+          ))}
+
+        {view === "alerts" && (
+          <>
+            <section aria-labelledby="team-routing" className="grid gap-5">
+              <h2 id="team-routing" className="type-row">
+                {t("Who hears what", "Quién recibe qué")}
+              </h2>
+              <TeamRouting state={state} bare />
+            </section>
+            <MessagesWeSend state={state} />
+          </>
         )}
 
-        <section aria-labelledby="team-people">
-          <h2 id="team-people" className="type-row">
-            {t("People", "Personas")}
-          </h2>
-          <ul className="mt-5 overflow-hidden rounded-xl bg-white shadow-[var(--shadow-soft)]">
-            {people.map((m) => (
-              <MemberRow key={m.id} member={m} me={me} state={state} actions={actions} />
-            ))}
-          </ul>
-        </section>
-
-        {waiting.length > 0 && (
-          <section aria-labelledby="team-invites">
-            <h2 id="team-invites" className="type-row">
-              {t("Invitations", "Invitaciones")}
-            </h2>
-            <p className="mt-1 type-small text-muted-foreground">
-              {t(
-                "An invitation link works for 7 days. Resend it to start the 7 days again.",
-                "Un enlace de invitación funciona 7 días. Reenvíalo para empezar los 7 días otra vez."
-              )}
-            </p>
-            <ul className="mt-5 overflow-hidden rounded-xl bg-white shadow-[var(--shadow-soft)]">
-              {waiting.map((m) => (
-                <MemberRow key={m.id} member={m} me={me} state={state} actions={actions} />
-              ))}
-            </ul>
-          </section>
+        {view === "history" && (
+          <>
+            <History state={state} />
+            {former.length > 0 && (
+              <section aria-labelledby="team-former">
+                <h2 id="team-former" className="flex items-center gap-2 type-row">
+                  {t("No longer on the team", "Ya no están en el equipo")}
+                  <InfoTip
+                    label={t(
+                      "They can’t open the dashboard. Notes they wrote stay on the record under their name.",
+                      "No pueden abrir el panel. Las notas que escribieron se quedan en el registro con su nombre."
+                    )}
+                  />
+                </h2>
+                <ul className="mt-5 border-t">
+                  {former.map((m) => {
+                    const n = notesBy(state, m.id, concernIds)
+                    return (
+                      <li key={m.id} className="flex items-center gap-4 border-b py-3">
+                        <Initials name={displayName(m)} className="opacity-60" />
+                        <div className="min-w-0 flex-1">
+                          <p className="type-label">{displayName(m)}</p>
+                          <p className="type-small text-muted-foreground">
+                            {roleName(m.role)}
+                            {m.removedOn && t(` · removed ${formatDate(m.removedOn, "short")}`, ` · se quitó el ${formatDate(m.removedOn, "short")}`)}
+                            {n > 0 && t(` · ${plural(n, "note", "notes")} on the record`, ` · ${plural(n, "nota", "notas")} en el registro`)}
+                          </p>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </section>
+            )}
+          </>
         )}
-
-        <section aria-labelledby="team-routing" className="grid gap-5">
-          <h2 id="team-routing" className="type-row">
-            {t("Who hears what", "Quién recibe qué")}
-          </h2>
-          <TeamRouting state={state} />
-        </section>
-
-        <MessagesWeSend state={state} />
-
-        <RolesTable />
-
-        {former.length > 0 && (
-          <section aria-labelledby="team-former">
-            <h2 id="team-former" className="type-row">
-              {t("No longer on the team", "Ya no están en el equipo")}
-            </h2>
-            <p className="mt-1 type-small text-muted-foreground">
-              {t(
-                "They can’t open the dashboard. Notes they wrote stay on the record under their name.",
-                "No pueden abrir el panel. Las notas que escribieron se quedan en el registro con su nombre."
-              )}
-            </p>
-            <ul className="mt-5 border-t">
-              {former.map((m) => {
-                const n = notesBy(state, m.id, concernIds)
-                return (
-                  <li key={m.id} className="flex items-center gap-4 border-b py-3">
-                    <Initials name={displayName(m)} className="opacity-60" />
-                    <div className="min-w-0 flex-1">
-                      <p className="type-label">{displayName(m)}</p>
-                      <p className="type-small text-muted-foreground">
-                        {roleName(m.role)}
-                        {m.removedOn && t(` · removed ${formatDate(m.removedOn, "short")}`, ` · se quitó el ${formatDate(m.removedOn, "short")}`)}
-                        {n > 0 && t(` · ${plural(n, "note", "notes")} on the record`, ` · ${plural(n, "nota", "notas")} en el registro`)}
-                      </p>
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          </section>
-        )}
-
-        <History state={state} />
       </main>
 
       <InviteSheet open={inviting} onOpenChange={setInviting} state={state} />
@@ -312,6 +391,26 @@ function ManageTeam({ state }: { state: State }) {
       />
       <TransferDialog open={transferring} onOpenChange={setTransferring} state={state} />
     </>
+  )
+}
+
+/** An info mark whose tooltip holds a secondary line. */
+function InfoTip({ label }: { label: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <button
+            type="button"
+            aria-label={label}
+            className="grid size-6 place-items-center rounded-md text-muted-foreground transition-colors hover:text-foreground"
+          />
+        }
+      >
+        <HugeiconsIcon icon={InformationCircleIcon} strokeWidth={1.75} aria-hidden className="size-4" />
+      </TooltipTrigger>
+      <TooltipContent className="max-w-72">{label}</TooltipContent>
+    </Tooltip>
   )
 }
 
@@ -359,6 +458,7 @@ function MemberRow({
   const contact = [m.title, m.name.trim() && m.email, m.mobile && isPhone(m.mobile) ? formatPhone(m.mobile) : m.mobile]
     .filter(Boolean)
     .join(" · ")
+  const alerts = !invited && notifyLine(m, state.profile.locations)
 
   return (
     <li className="flex items-start gap-4 border-t px-5 py-4 first:border-t-0">
@@ -370,35 +470,51 @@ function MemberRow({
           {m.id === team.primaryId && <Chip>{t("Main contact", "Contacto principal")}</Chip>}
         </p>
         {contact && <p className="mt-0.5 truncate type-small text-muted-foreground">{contact}</p>}
-        <div className="mt-2 flex flex-wrap gap-1.5">
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
           <Chip tone="role">{roleName(m.role)}</Chip>
           {places && (places.length ? places.map((l) => <Chip key={l.id}>{l.name}</Chip>) : <Chip tone="warning">{t("No locations", "Sin lugares")}</Chip>)}
-          {invited &&
-            (expired ? (
-              <Chip tone="warning">
-                {t(`Expired ${formatDate(inviteExpires(m), "short")}`, `Venció el ${formatDate(inviteExpires(m), "short")}`)}
-              </Chip>
-            ) : (
-              <Chip>
+          {invited && (
+            // when it ends shows; when and how it went out is the tooltip
+            <Tooltip>
+              <TooltipTrigger render={<span tabIndex={0} className="inline-flex rounded-[4px]" />}>
+                <Chip tone={expired ? "warning" : "neutral"}>
+                  {expired
+                    ? t(`Expired ${formatDate(inviteExpires(m), "short")}`, `Venció el ${formatDate(inviteExpires(m), "short")}`)
+                    : t(`Until ${formatDate(inviteExpires(m), "short")}`, `Hasta el ${formatDate(inviteExpires(m), "short")}`)}
+                </Chip>
+              </TooltipTrigger>
+              <TooltipContent>
                 {t(
-                  `Invited ${formatDate(m.invitedOn ?? "", "short")} by ${m.sentBy === "text" ? "text" : "email"} · until ${formatDate(inviteExpires(m), "short")}`,
-                  `Invitado el ${formatDate(m.invitedOn ?? "", "short")} por ${m.sentBy === "text" ? "texto" : "correo"} · hasta el ${formatDate(inviteExpires(m), "short")}`
+                  `Invited ${formatDate(m.invitedOn ?? "", "short")} by ${m.sentBy === "text" ? "text" : "email"}`,
+                  `Invitado el ${formatDate(m.invitedOn ?? "", "short")} por ${m.sentBy === "text" ? "texto" : "correo"}`
                 )}
-              </Chip>
-            ))}
+              </TooltipContent>
+            </Tooltip>
+          )}
           {worker && <Chip>{t("Also on the worker roster", "También en la lista de trabajadores")}</Chip>}
           {elsewhere.map((e) => (
             <Chip key={e.business}>
               {t(`Also at ${e.business}, ${roleName(e.role).toLowerCase()}`, `También en ${e.business}, ${roleName(e.role).toLowerCase()}`)}
             </Chip>
           ))}
+          {alerts && (
+            // their alerts are secondary here (Alerts and messages has the full routing)
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    aria-label={t(`Alerts: ${alerts}`, `Avisos: ${alerts}`)}
+                    className="grid size-6 place-items-center rounded-md text-muted-foreground transition-colors hover:text-foreground"
+                  />
+                }
+              >
+                <HugeiconsIcon icon={Notification01Icon} strokeWidth={1.75} aria-hidden className="size-3.5" />
+              </TooltipTrigger>
+              <TooltipContent className="max-w-72">{alerts}</TooltipContent>
+            </Tooltip>
+          )}
         </div>
-        {!invited && (
-          <p className="mt-2 flex items-start gap-1.5 type-small text-muted-foreground">
-            <HugeiconsIcon icon={Notification01Icon} strokeWidth={1.75} aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-            <span>{notifyLine(m, state.profile.locations)}</span>
-          </p>
-        )}
         {invited && expired && (
           <div className="mt-3 flex flex-wrap gap-2">
             <Button
@@ -476,70 +592,89 @@ function MemberRow({
 
 // ---- what each role can do ------------------------------------------------------------
 
+/**
+ * Reference, so it starts closed under the people: a chevron opens the table.
+ * Each role's one-line summary is the tooltip on its column heading.
+ */
 function RolesTable() {
   const t = useT()
+  const [open, setOpen] = useState(false)
   return (
     <section aria-labelledby="team-roles">
-      <h2 id="team-roles" className="type-row">
-        {t("What each role can do", "Lo que puede hacer cada rol")}
+      <h2 id="team-roles">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls="team-roles-body"
+          onClick={() => setOpen((o) => !o)}
+          className="flex w-full items-center justify-between gap-4 rounded-md text-left type-row"
+        >
+          {t("What each role can do", "Lo que puede hacer cada rol")}
+          <HugeiconsIcon
+            icon={ArrowDown01Icon}
+            strokeWidth={2}
+            aria-hidden
+            className={cn(
+              "size-5 shrink-0 text-muted-foreground transition-transform duration-[350ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
+              open && "rotate-180"
+            )}
+          />
+        </button>
       </h2>
-      <p className="mt-1 max-w-[40rem] type-small text-muted-foreground">
-        {t(
-          "Whatever the role, nobody sees a concern that names them, or their own check-in replies if they are also on the worker roster.",
-          "Sea cual sea el rol, nadie ve una inquietud que lo mencione, ni sus propias respuestas si también está en la lista de trabajadores."
-        )}
-      </p>
-      <div className="mt-5 overflow-x-auto rounded-xl bg-white shadow-[var(--shadow-soft)]">
-        <table className="w-full min-w-[40rem] text-left type-small">
-          <caption className="sr-only">{t("What each role can do", "Lo que puede hacer cada rol")}</caption>
-          <thead>
-            <tr className="border-b">
-              <th scope="col" className="px-5 py-3 font-normal text-muted-foreground">
-                <span className="sr-only">{t("Ability", "Permiso")}</span>
-              </th>
-              {ROLES.map((r) => (
-                <th key={r} scope="col" className="px-3 py-3 type-label">
-                  {roleName(r)}
+      <Collapsible open={open} id="team-roles-body">
+        <p className="mt-2 max-w-[40rem] type-small text-muted-foreground">
+          {t(
+            "Whatever the role, nobody sees a concern that names them, or their own check-in replies if they are also on the worker roster.",
+            "Sea cual sea el rol, nadie ve una inquietud que lo mencione, ni sus propias respuestas si también está en la lista de trabajadores."
+          )}
+        </p>
+        <div className="mt-5 mb-2 overflow-x-auto rounded-xl bg-white shadow-[var(--shadow-soft)]">
+          <table className="w-full min-w-[40rem] text-left type-small">
+            <caption className="sr-only">{t("What each role can do", "Lo que puede hacer cada rol")}</caption>
+            <thead>
+              <tr className="border-b">
+                <th scope="col" className="px-5 py-3 font-normal text-muted-foreground">
+                  <span className="sr-only">{t("Ability", "Permiso")}</span>
                 </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {ABILITIES.map((a) => (
-              <tr key={a.key} className="border-b last:border-b-0">
-                <th scope="row" className="px-5 py-3 font-normal">
-                  {t(a.en, a.es)}
-                </th>
-                {ROLES.map((r) => {
-                  const v = can(r, a.key)
-                  return (
-                    <td key={r} className="px-3 py-3">
-                      {v === true ? (
-                        <>
-                          <HugeiconsIcon icon={Tick02Icon} strokeWidth={2} aria-hidden className="size-4 text-foreground" />
-                          <span className="sr-only">{t("Yes", "Sí")}</span>
-                        </>
-                      ) : v === "theirs" ? (
-                        <span>{t("Their locations", "Sus lugares")}</span>
-                      ) : (
-                        <span className="text-muted-foreground">{t("No", "No")}</span>
-                      )}
-                    </td>
-                  )
-                })}
+                {ROLES.map((r) => (
+                  <th key={r} scope="col" className="px-3 py-3 type-label">
+                    <span className="inline-flex items-center gap-1">
+                      {roleName(r)}
+                      <InfoTip label={roleLine(r)} />
+                    </span>
+                  </th>
+                ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <ul className="mt-5 grid gap-x-10 gap-y-3 sm:grid-cols-2">
-        {ROLES.map((r) => (
-          <li key={r} className="border-t pt-3">
-            <p className="type-label">{roleName(r)}</p>
-            <p className="mt-0.5 type-small text-muted-foreground">{roleLine(r)}</p>
-          </li>
-        ))}
-      </ul>
+            </thead>
+            <tbody>
+              {ABILITIES.map((a) => (
+                <tr key={a.key} className="border-b last:border-b-0">
+                  <th scope="row" className="px-5 py-3 font-normal">
+                    {t(a.en, a.es)}
+                  </th>
+                  {ROLES.map((r) => {
+                    const v = can(r, a.key)
+                    return (
+                      <td key={r} className="px-3 py-3">
+                        {v === true ? (
+                          <>
+                            <HugeiconsIcon icon={Tick02Icon} strokeWidth={2} aria-hidden className="size-4 text-foreground" />
+                            <span className="sr-only">{t("Yes", "Sí")}</span>
+                          </>
+                        ) : v === "theirs" ? (
+                          <span>{t("Their locations", "Sus lugares")}</span>
+                        ) : (
+                          <span className="text-muted-foreground">{t("No", "No")}</span>
+                        )}
+                      </td>
+                    )
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Collapsible>
     </section>
   )
 }
@@ -551,7 +686,6 @@ function History({ state }: { state: State }) {
   const team = teamOf(state)
   const [all, setAll] = useState(false)
   const events = [...(team.history ?? [])].reverse()
-  if (!events.length) return null
   const name = (id: string) => {
     const m = team.members.find((x) => x.id === id)
     return m ? displayName(m) : t("someone", "alguien")
@@ -579,27 +713,31 @@ function History({ state }: { state: State }) {
         return t(`${e.detail} was removed; managers there lost it.`, `Se quitó ${e.detail}; sus encargados lo perdieron.`)
     }
   }
-  const shown = all ? events : events.slice(0, 6)
+  const shown = all ? events : events.slice(0, 8)
   return (
     <section aria-labelledby="team-history">
-      <h2 id="team-history" className="type-row">
+      <h2 id="team-history" className="flex items-center gap-2 type-row">
         {t("Access history", "Historial de acceso")}
+        <InfoTip label={t("Every change to who can see what, dated. It can’t be edited.", "Cada cambio de quién puede ver qué, con fecha. No se puede editar.")} />
       </h2>
-      <p className="mt-1 type-small text-muted-foreground">
-        {t("Every change to who can see what, dated. It can’t be edited.", "Cada cambio de quién puede ver qué, con fecha. No se puede editar.")}
-      </p>
-      <ul className="mt-5 border-t">
-        {shown.map((e, i) => (
-          <li key={i} className="flex items-baseline gap-4 border-b py-3 type-small">
-            <span className="flex w-20 shrink-0 items-center gap-1.5 text-muted-foreground tabular-nums">
-              <HugeiconsIcon icon={Clock01Icon} strokeWidth={1.75} aria-hidden className="size-3.5 self-center" />
-              {formatDate(e.on, "short")}
-            </span>
-            <span>{line(e)}</span>
-          </li>
-        ))}
-      </ul>
-      {events.length > 6 && (
+      {events.length ? (
+        <ul className="mt-5 border-t">
+          {shown.map((e, i) => (
+            <li key={i} className="flex items-baseline gap-4 border-b py-3 type-small">
+              <span className="flex w-20 shrink-0 items-center gap-1.5 text-muted-foreground tabular-nums">
+                <HugeiconsIcon icon={Clock01Icon} strokeWidth={1.75} aria-hidden className="size-3.5 self-center" />
+                {formatDate(e.on, "short")}
+              </span>
+              <span>{line(e)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-3 type-small text-muted-foreground">
+          {t("No changes yet.", "Aún no hay cambios.")}
+        </p>
+      )}
+      {events.length > 8 && (
         <Button variant="outline" className="mt-4" onClick={() => setAll((a) => !a)}>
           {all ? t("Show fewer", "Mostrar menos") : t(`Show all ${events.length}`, `Mostrar las ${events.length}`)}
         </Button>
@@ -610,7 +748,12 @@ function History({ state }: { state: State }) {
 
 // ---- location managers and viewers -------------------------------------------------------
 
-/** Anyone who can't manage the team sees their own access and sets their own alerts. */
+type YourView = "alerts" | "access"
+
+/**
+ * Anyone who can't manage the team sees their own access and sets their own
+ * alerts: two tabs, their alerts first since that is the one thing they change.
+ */
 function YourAccess({ state }: { state: State }) {
   const t = useT()
   const team = teamOf(state)
@@ -618,16 +761,19 @@ function YourAccess({ state }: { state: State }) {
   const places = memberLocations(me, state.profile.locations)
   const worker = linkedWorker(state.workers, me)
   const elsewhere = useElsewhere(me)
+  const [view, setView] = useState<YourView>("alerts")
   const [notify, setDraft] = useState<Notify>(me.notify)
   const admins = activeMembers(team).filter((m) => m.role === "owner" || m.role === "admin")
   const locations = state.profile.locations.filter((l) => l.name)
+  const tabs: BandTab<YourView>[] = [
+    { value: "alerts", icon: Notification01Icon, label: t("Your alerts", "Tus avisos") },
+    { value: "access", icon: Shield01Icon, label: t("What you can do", "Lo que puedes hacer") },
+  ]
   return (
     <>
-      <div className="fs-band-blue">
+      <StickyBand>
         <div className="fs-wrap py-12 sm:py-16">
-          <p className="type-small text-muted-foreground">
-            {state.profile.name} · {t("Your access", "Tu acceso")}
-          </p>
+          <Eyebrow name={state.profile.name} page={t("Your access", "Tu acceso")} />
           <h1 className="mt-3 max-w-[52rem] type-heading">
             {t(`You’re ${me.role === "manager" ? "a location manager" : "a viewer"}.`, `Eres ${me.role === "manager" ? "encargado de lugar" : "observador"}.`)}{" "}
             <span className="dim">
@@ -636,74 +782,80 @@ function YourAccess({ state }: { state: State }) {
                 : t("You can read the record, not change it.", "Puedes leer el registro, no cambiarlo.")}
             </span>
           </h1>
-          <Button size="lg" variant="ghost" className="mt-8 max-sm:w-full" nativeButton={false} render={<Link href="/app" />}>
-            {t("Back to dashboard", "Volver al panel")}
-          </Button>
         </div>
-      </div>
-      <main className="fs-wrap grid gap-x-16 gap-y-14 py-12 sm:py-16 lg:grid-cols-2">
-        <section aria-labelledby="you-can" className="grid content-start gap-5">
-          <h2 id="you-can" className="type-row">
-            {t("What you can do", "Lo que puedes hacer")}
-          </h2>
-          <ul className="border-t">
-            {ABILITIES.map((a) => {
-              const v = can(me.role, a.key)
-              return (
-                <li key={a.key} className="flex items-baseline justify-between gap-4 border-b py-3 type-small">
-                  <span>{t(a.en, a.es)}</span>
-                  <span className={cn("shrink-0", v === false && "text-muted-foreground")}>
-                    {v === true ? t("Yes", "Sí") : v === "theirs" ? t("Your locations", "Tus lugares") : t("No", "No")}
-                  </span>
-                </li>
-              )
-            })}
-          </ul>
-          {worker && <RosterNote name={worker.name} self />}
-          <TeamRouting state={state} only={places ? places.map((l) => l.name) : null} />
-          {admins.length > 0 && (
-            <p className="type-small text-muted-foreground">
-              {t(
-                `To change your role or locations, ask ${admins.map(displayName).join(" or ")}.`,
-                `Para cambiar tu rol o tus lugares, pídeselo a ${admins.map(displayName).join(" o ")}.`
-              )}
-            </p>
-          )}
-          {elsewhere.length > 0 && (
-            <p className="type-small text-muted-foreground">
-              {elsewhere
-                .map((e) => t(`You’re also ${roleName(e.role).toLowerCase()} at ${e.business}.`, `También eres ${roleName(e.role).toLowerCase()} en ${e.business}.`))
-                .join(" ")}
-            </p>
-          )}
-        </section>
-        <section aria-labelledby="you-alerts">
-          <h2 id="you-alerts" className="sr-only">
-            {t("Your notifications", "Tus avisos")}
-          </h2>
-          <form
-            className="grid gap-6 rounded-xl bg-white p-5 shadow-[var(--shadow-soft)] sm:p-6"
-            onSubmit={(e) => {
-              e.preventDefault()
-              setNotify(me.id, notify)
-              toast.add({ type: "success", title: t("Your notifications are saved", "Tus avisos están guardados") })
-            }}
-          >
-            <AlertFields
-              idPrefix="me"
-              role={me.role}
-              notify={notify}
-              onChange={setDraft}
-              locations={locations}
-              managerLocations={me.locationIds}
-              hasMobile={isPhone(me.mobile)}
-              hasEmail={!!me.email}
-            />
-            <div className="flex justify-end border-t pt-5">
-              <Button type="submit">{t("Save", "Guardar")}</Button>
-            </div>
-          </form>
-        </section>
+      </StickyBand>
+      <BandTabs
+        value={view}
+        onChange={setView}
+        tabs={tabs}
+        label={t("Your access sections", "Secciones de tu acceso")}
+      />
+      <main className="fs-wrap py-12 sm:py-16">
+        {view === "alerts" && (
+          <section aria-label={t("Your alerts", "Tus avisos")} className="max-w-[40rem]">
+            <form
+              className="grid gap-6 rounded-xl bg-white p-5 shadow-[var(--shadow-soft)] sm:p-6"
+              onSubmit={(e) => {
+                e.preventDefault()
+                setNotify(me.id, notify)
+                toast.add({ type: "success", title: t("Your notifications are saved", "Tus avisos están guardados") })
+              }}
+            >
+              <AlertFields
+                idPrefix="me"
+                role={me.role}
+                notify={notify}
+                onChange={setDraft}
+                locations={locations}
+                managerLocations={me.locationIds}
+                hasMobile={isPhone(me.mobile)}
+                hasEmail={!!me.email}
+              />
+              <div className="flex justify-end border-t pt-5">
+                <Button type="submit">{t("Save", "Guardar")}</Button>
+              </div>
+            </form>
+          </section>
+        )}
+        {view === "access" && (
+          <section aria-label={t("What you can do", "Lo que puedes hacer")} className="grid max-w-[40rem] content-start gap-8">
+            <ul className="border-t">
+              {ABILITIES.map((a) => {
+                const v = can(me.role, a.key)
+                return (
+                  <li key={a.key} className="flex items-baseline justify-between gap-4 border-b py-3 type-small">
+                    <span>{t(a.en, a.es)}</span>
+                    <span className={cn("flex shrink-0 items-center gap-1.5", v === false && "text-muted-foreground")}>
+                      {v === true && <HugeiconsIcon icon={Tick02Icon} strokeWidth={2} aria-hidden className="size-4 self-center" />}
+                      {v === true ? t("Yes", "Sí") : v === "theirs" ? t("Your locations", "Tus lugares") : t("No", "No")}
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+            {worker && <RosterNote name={worker.name} self />}
+            <TeamRouting state={state} only={places ? places.map((l) => l.name) : null} />
+            {(admins.length > 0 || elsewhere.length > 0) && (
+              <div className="grid gap-2 type-small text-muted-foreground">
+                {admins.length > 0 && (
+                  <p>
+                    {t(
+                      `To change your role or locations, ask ${admins.map(displayName).join(" or ")}.`,
+                      `Para cambiar tu rol o tus lugares, pídeselo a ${admins.map(displayName).join(" o ")}.`
+                    )}
+                  </p>
+                )}
+                {elsewhere.length > 0 && (
+                  <p>
+                    {elsewhere
+                      .map((e) => t(`You’re also ${roleName(e.role).toLowerCase()} at ${e.business}.`, `También eres ${roleName(e.role).toLowerCase()} en ${e.business}.`))
+                      .join(" ")}
+                  </p>
+                )}
+              </div>
+            )}
+          </section>
+        )}
       </main>
     </>
   )

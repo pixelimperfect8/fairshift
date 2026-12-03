@@ -95,8 +95,8 @@ export function StatementsTab({ state }: { state: State }) {
       className="fs-wrap py-12 sm:py-16"
     >
       <div className="max-w-[44rem]">
-        <h2 className="type-row">{t("Statements", "Informes")}</h2>
-        <p className="mt-2 type-small text-muted-foreground">
+        {/* the tab already says "Statements": no heading that repeats it */}
+        <p className="type-small text-muted-foreground">
           {t(
             "One for each pay period: what was asked, who answered, what was raised, what you did and when it closed. Every entry is dated and can't be edited.",
             "Uno por cada periodo de pago: qué se preguntó, quién respondió, qué se planteó, qué hiciste y cuándo se cerró. Cada entrada tiene fecha y no se puede editar."
