@@ -1,6 +1,7 @@
 // Fixed choices, formatting, validation and the sample business.
 // Lindero Verde Farms is made up. So are its people and their 555 numbers.
 import { locale, tr } from "./i18n"
+import { questionLine } from "./questions"
 import type { Location, Profile, Schedule, Worker } from "./store"
 
 // Labels are getters, so whoever reads them gets the current language.
@@ -463,15 +464,17 @@ Marisol Peña,(530) 555-0123,Español,Packing shed,June Okafor
 // ---- the payday text -------------------------------------------------------
 
 export function paydayText(lang: "en" | "es", firstName: string, business: string) {
+  // the breaks question goes out every payday, so it is always Q1
+  const q1 = questionLine("breaks", 0)[lang]
   return lang === "en"
     ? [
-        `Hi ${firstName}, it's payday at ${business}. 3 quick questions, all optional, and your answers won't affect your pay.`,
-        "Q1: Did you get all your meal and rest breaks since your last payday? Reply 1 for Yes, 2 for No.",
+        `Hi ${firstName}, it's payday at ${business}. 3 quick questions, totally optional, and your answers won't affect your pay.`,
+        q1,
         "Reply STOP to opt out, HELP for help.",
       ]
     : [
-        `Hola ${firstName}, hoy es día de pago en ${business}. 3 preguntas rápidas, todas opcionales, y tus respuestas no afectan tu pago.`,
-        "P1: ¿Tomaste todos tus descansos y periodos de comida desde tu último día de pago? Responde 1 para Sí, 2 para No.",
+        `Hola ${firstName}, hoy es día de pago en ${business}. 3 preguntas rápidas, totalmente opcionales, y tus respuestas no afectan tu pago.`,
+        q1,
         "Responde STOP para dejar de recibir mensajes o HELP para ayuda.",
       ]
 }

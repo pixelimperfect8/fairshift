@@ -59,6 +59,10 @@ export function buildHistory(state: State): { paydays: PaydayResult[]; concerns:
     return d > today ? today : d
   }
 
+  // each one answers a question asked on the payday it was raised (questionsFor
+  // in questions.ts, counted from the oldest payday here): breaks every time,
+  // pay on the second and fourth most recent, workspace on the second, safety
+  // on the third, respect on the fifth
   const concerns: Concern[] = [
     {
       id: "meal-breaks",
@@ -80,28 +84,28 @@ export function buildHistory(state: State): { paydays: PaydayResult[]; concerns:
       next: "Check that week's timesheet against the check, then pay the missing overtime on the next check.",
     },
     {
-      id: "water",
-      what: "Drinking water ran low by mid-afternoon",
+      id: "wash-station",
+      what: "No soap or paper towels at the wash station",
       where: first,
       raised: at(1),
-      addressedOn: after(at(1), 3),
-      did: "Second water cooler added to the crew truck.",
+      addressedOn: after(at(1), 1),
+      did: "Wash station restocked. It's now checked every morning.",
     },
     {
-      id: "canopy",
-      what: "Torn shade canopy",
+      id: "ladder",
+      what: "Unsteady picking ladder",
       where: first,
       raised: at(2),
       addressedOn: after(at(2), 0),
-      did: "Canopy replaced the same day.",
+      did: "Ladder taken out of use and replaced. Ladders are now checked at the start of each shift.",
     },
     {
-      id: "gloves",
-      what: "Gloves ran out mid-shift",
+      id: "respect",
+      what: "A crew lead spoke disrespectfully to the crew",
       where: second,
       raised: at(4),
       addressedOn: after(at(4), 2),
-      did: "A spare case of gloves is now kept at the shed.",
+      did: "Talked with the crew lead about how they speak to the crew. Checked in with the crew a week later.",
     },
     {
       id: "rest-break",

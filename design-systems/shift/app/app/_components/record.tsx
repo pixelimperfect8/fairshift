@@ -49,11 +49,14 @@ import { toast } from "@/components/ui/toast"
 import { formatDate, languageLabel, plural, todayISO } from "../_lib/data"
 import { useLang, useT } from "../_lib/i18n"
 import {
+  answeredLine,
   answerWord,
   downloadRecord,
+  isConcerning,
   topicName,
   type Checkin,
   type ConcernDetail,
+  type Reply,
   type Thread,
 } from "../_lib/ledger"
 import { setState, type State } from "../_lib/store"
@@ -172,12 +175,19 @@ export function ThreadView({
   )
 }
 
-/** What someone wrote, in English, or their first answer when they wrote nothing. */
+/** What someone wrote, in the interface language, or their answer when they wrote nothing. */
 const excerpt = (t: Thread, lang: "en" | "es") => {
   const written = [...t.messages]
     .reverse()
     .find((m) => m.from === "worker" && m.text.length > 3)
-  if (!written) return lang === "es" ? "Respondió 2, No." : "Answered 2 for No."
+  if (!written) {
+    const reply = [...t.messages].reverse().find((m) => m.from === "worker" && m.topic)
+    return reply?.topic
+      ? answeredLine(reply.topic, reply.text as Reply, lang)
+      : lang === "es"
+        ? "Sin respuesta."
+        : "No reply."
+  }
   return written.lang === lang ? written.text : (written.alt ?? written.text)
 }
 
@@ -530,12 +540,15 @@ export function answerSummary(c: Checkin) {
     label: topicName(a.topic),
     word: answerWord(a, c.answered),
     reply: c.answered ? a.reply : undefined,
+    concerning: c.answered && isConcerning(a),
   }))
 }
 
 /**
- * Three small marks, one per question: ink for yes, amber for no, hollow for no
- * answer. Hover or focus a mark for its question and answer.
+ * Three small marks, one per question: ink for an answer that is fine, amber
+ * for one that signals a problem (a no, a yes on safety or respect, or a 1 or 2
+ * out of 5), hollow for no answer. Hover or focus a mark for its question and
+ * answer.
  */
 export function AnswerMarks({ checkin }: { checkin: Checkin }) {
   const answered = checkin.answered
@@ -563,8 +576,8 @@ export function AnswerMarks({ checkin }: { checkin: Checkin }) {
                 aria-hidden
                 className={cn(
                   "block size-2.5 rounded-[2px]",
-                  a.reply === "1" && "bg-foreground",
-                  a.reply === "2" && "bg-warning",
+                  a.reply && !isConcerning(a) && "bg-foreground",
+                  a.reply && isConcerning(a) && "bg-warning",
                   !a.reply && "border border-foreground/40"
                 )}
               />
