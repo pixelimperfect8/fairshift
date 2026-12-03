@@ -16,6 +16,7 @@ import {
   workerIssue,
 } from "./data"
 import { newId, setState, type State } from "./store"
+import { activeMembers, sampleOrchardTeam, samePerson, teamOf, viewer } from "./team"
 
 type Business = { id: string; name: string }
 /** a business as the rail and menu list it: live once its check-ins are on */
@@ -181,13 +182,21 @@ export function switchBusiness(id: string, current: State) {
   if (!target) return
   const saved = { ...org.saved, [org.active]: current }
   delete saved[id]
+  // the person viewing follows to the next business, if they are on its team
+  const me = viewer(teamOf(current))
+  const theirs = teamOf(target)
+  const there = activeMembers(theirs).find((m) => samePerson(m, me))
+  const arriving: State = {
+    ...target,
+    team: { ...theirs, viewingAs: there && there.id !== theirs.primaryId ? there.id : undefined },
+  }
   const businesses = org.businesses.length
     ? org.businesses.map((b) =>
         b.id === org.active ? { ...b, name: current.profile.name } : b
       )
     : [{ id: org.active, name: current.profile.name }]
   save({ ...org, active: id, businesses, saved, location: "" })
-  setState(() => target)
+  setState(() => arriving)
 }
 
 /**
@@ -218,6 +227,7 @@ export function addSampleBusiness(current: State) {
     live: true,
     sampleAddressed: false,
     addressed: {},
+    team: sampleOrchardTeam(),
   }
   const id = newId()
   const businesses = [

@@ -58,6 +58,9 @@ import {
 } from "../_lib/ledger"
 import { setState, type State } from "../_lib/store"
 
+/** who is writing a note: a team member (team.ts) */
+type Author = { id: string; name: string }
+
 // ---- one thread ---------------------------------------------------------------
 
 /**
@@ -322,7 +325,7 @@ export function ConcernQueue({
                     plural(c.threads.length, "persona", "personas")
                   )}
                   {c.namesManager
-                    ? t(" · routed to owner", " · enviada al dueño")
+                    ? t(" · routed past the manager", " · no fue al encargado")
                     : ""}
                 </span>
               </span>
@@ -348,10 +351,16 @@ export function ConcernQueue({
 export function ConcernAccordion({
   concerns,
   owner,
+  author,
+  readOnly,
   className,
 }: {
   concerns: ConcernDetail[]
   owner: string
+  /** the team member writing notes (team.ts); the owner when left out */
+  author?: Author
+  /** why this person can't mark concerns addressed; leave out when they can */
+  readOnly?: string
   className?: string
 }) {
   const t = useT()
@@ -388,7 +397,7 @@ export function ConcernAccordion({
                 plural(c.threads.length, "persona", "personas")
               )}
               {c.namesManager
-                ? t(" · routed to owner", " · enviada al dueño")
+                ? t(" · routed past the manager", " · no fue al encargado")
                 : ""}
             </span>
           </span>
@@ -411,7 +420,14 @@ export function ConcernAccordion({
         </button>
         <Collapsible open={expanded} id={bodyId}>
           <div className="pt-2 pb-8">
-            <ConcernPanel key={c.id} concern={c} owner={owner} header={false} />
+            <ConcernPanel
+              key={c.id}
+              concern={c}
+              owner={owner}
+              author={author}
+              readOnly={readOnly}
+              header={false}
+            />
           </div>
         </Collapsible>
       </li>
@@ -437,10 +453,14 @@ export function ConcernAccordion({
 export function ConcernPanel({
   concern,
   owner,
+  author,
+  readOnly,
   header = true,
 }: {
   concern: ConcernDetail
   owner: string
+  author?: Author
+  readOnly?: string
   /** false inside a row that already names the concern */
   header?: boolean
 }) {
@@ -475,15 +495,30 @@ export function ConcernPanel({
       </div>
 
       <div className="mt-8">
-        {isOpen ? (
-          <AddressForm key={concern.id} concern={concern} owner={owner} />
+        {isOpen && readOnly ? (
+          <p className="flex items-start gap-2 type-small text-muted-foreground">
+            <HugeiconsIcon
+              icon={InformationCircleIcon}
+              strokeWidth={1.75}
+              aria-hidden
+              className="mt-0.5 size-4 shrink-0"
+            />
+            <span>{readOnly}</span>
+          </p>
+        ) : isOpen ? (
+          <AddressForm
+            key={concern.id}
+            concern={concern}
+            owner={author?.name ?? owner}
+            by={author?.id}
+          />
         ) : (
           <>
             <p className="type-label">
               {t("Addressed", "Atendida el")}{" "}
               {formatDate(concern.addressedOn!, "short")}
               {concern.addressedAt ? `, ${concern.addressedAt}` : ""}{" "}
-              {t("by", "por")} {owner}
+              {t("by", "por")} {concern.addressedBy ?? owner}
             </p>
             <p className="mt-1 type-body text-muted-foreground">
               {concern.did}
@@ -730,9 +765,12 @@ const now = () =>
 export function AddressForm({
   concern,
   owner,
+  by,
 }: {
   concern: ConcernDetail
   owner: string
+  /** the team member id saved with the note */
+  by?: string
 }) {
   const t = useT()
   const [note, setNote] = useState(concern.next ?? "")
@@ -765,6 +803,7 @@ export function AddressForm({
           note: text.endsWith(".") ? text : `${text}.`,
           on: todayISO(),
           at: now(),
+          ...(by && { by }),
         },
       },
     }))

@@ -99,10 +99,11 @@ export function RosterList({
 }: {
   workers: Worker[]
   locations: Location[]
-  onAdd: () => void
-  onUpload: () => void
-  onEdit: (w: Worker) => void
-  onRemove: (w: Worker) => void
+  /** leave out the four handlers for a read-only list (a role that can't edit) */
+  onAdd?: () => void
+  onUpload?: () => void
+  onEdit?: (w: Worker) => void
+  onRemove?: (w: Worker) => void
   /** the Add a person / Upload more buttons, for a page that tracks when they scroll away */
   actionsRef?: React.Ref<HTMLDivElement>
 }) {
@@ -138,13 +139,15 @@ export function RosterList({
             </p>
           )}
         </div>
-        <div ref={actionsRef} className="flex flex-wrap gap-2">
-          <AddPersonButton onClick={onAdd} />
-          <Button variant="outline" onClick={onUpload}>
-            <HugeiconsIcon icon={Upload04Icon} strokeWidth={2} data-icon="inline-start" />
-            {t("Upload more", "Subir más")}
-          </Button>
-        </div>
+        {onAdd && onUpload && (
+          <div ref={actionsRef} className="flex flex-wrap gap-2">
+            <AddPersonButton onClick={onAdd} />
+            <Button variant="outline" onClick={onUpload}>
+              <HugeiconsIcon icon={Upload04Icon} strokeWidth={2} data-icon="inline-start" />
+              {t("Upload more", "Subir más")}
+            </Button>
+          </div>
+        )}
       </div>
 
       <InputGroup className="mt-6 max-w-sm">

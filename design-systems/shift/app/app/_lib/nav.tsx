@@ -15,6 +15,8 @@ const screens = {
   "/app/setup/business": "business",
   "/app/setup/workers": "workers",
   "/app/setup/review": "review",
+  "/app/team": "team",
+  "/app/join": "join",
 } as const
 
 export type Screen = (typeof screens)[keyof typeof screens]

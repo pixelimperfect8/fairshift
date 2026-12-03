@@ -1,11 +1,21 @@
 "use client"
 
 import { useRef, useState } from "react"
-import { useRouter } from "../../_lib/nav"
+import { Link, useRouter } from "../../_lib/nav"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Add01Icon, Cancel01Icon, InformationCircleIcon } from "@hugeicons/core-free-icons"
 import { enUS, es } from "react-day-picker/locale"
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import {
@@ -50,9 +60,20 @@ import {
   newId,
   setState,
   usePrototype,
+  type Location,
   type Profile,
   type Schedule,
 } from "../../_lib/store"
+import {
+  activeMembers,
+  displayName,
+  dropLocation,
+  invitations,
+  joinNames,
+  managersAt,
+  sampleTeam,
+  teamOf,
+} from "../../_lib/team"
 
 export default function BusinessProfilePage() {
   const router = useRouter()
@@ -66,6 +87,17 @@ export default function BusinessProfilePage() {
   const [tried, setTried] = useState(false)
   const formRef = useRef<HTMLFormElement>(null)
   const t = useT()
+  // a location a manager is scoped to asks before it goes
+  const [dropping, setDropping] = useState<Location | null>(null)
+  const removeLocation = (id: string) =>
+    setState((s) => ({
+      ...s,
+      team: dropLocation(s, id),
+      profile: { ...s.profile, locations: s.profile.locations.filter((x) => x.id !== id) },
+    }))
+  const team = teamOf(current)
+  const others = [...activeMembers(team), ...invitations(team)].filter((m) => m.id !== team.primaryId)
+  const droppingManagers = dropping ? managersAt(current, dropping.id) : []
 
   const errors = tried ? validateProfile(profile) : {}
 
@@ -163,7 +195,9 @@ export default function BusinessProfilePage() {
               variant="outline"
               onClick={() => {
                 setTried(false)
-                set(sampleProfile())
+                // the sample farm comes with its team: an office admin, an HR
+                // viewer, a crew lead for each location, and invitations out
+                setState((s) => ({ ...s, profile: sampleProfile(), team: sampleTeam() }))
               }}
             >
               {t("Fill in sample details", "Llenar con datos de muestra")}
@@ -259,9 +293,9 @@ export default function BusinessProfilePage() {
                           `Quitar ${l.name || `ubicación ${i + 1}`}`
                         )}
                         onClick={() =>
-                          set({
-                            locations: profile.locations.filter((x) => x.id !== l.id),
-                          })
+                          managersAt(current, l.id).length
+                            ? setDropping(l)
+                            : removeLocation(l.id)
                         }
                       >
                         <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} />
@@ -371,10 +405,24 @@ export default function BusinessProfilePage() {
               </FieldLegend>
               <FieldDescription>
                 {t(
-                  "When a worker raises a concern, this person gets it by text and email with a suggested next step. A concern about a manager comes here, not to that manager.",
-                  "Cuando un trabajador plantea una inquietud, esta persona la recibe por mensaje de texto y correo con un siguiente paso sugerido. Una inquietud sobre un encargado llega aquí, no a ese encargado."
+                  "You, as the business owner. When a worker raises a concern, you get it by text and email with a suggested next step. A concern about a manager comes to you, not to that manager. Once you’re live you can add your team, like an office admin or a lead at each location.",
+                  "Tú, como dueño del negocio. Cuando un trabajador plantea una inquietud, la recibes por mensaje de texto y correo con un siguiente paso sugerido. Una inquietud sobre un encargado te llega a ti, no a ese encargado. Cuando estés en marcha puedes agregar a tu equipo, como quien lleva la oficina o un encargado en cada lugar."
                 )}
               </FieldDescription>
+              {profileSaved && others.length > 0 && (
+                <p className="mt-3 flex items-start gap-3 rounded-xl bg-white px-5 py-4 type-small text-muted-foreground shadow-[var(--shadow-soft)]">
+                  <HugeiconsIcon icon={InformationCircleIcon} strokeWidth={1.75} aria-hidden className="mt-0.5 size-4 shrink-0" />
+                  <span>
+                    {t(
+                      `This is the main owner. ${joinNames(others.map(displayName))} ${others.length === 1 ? "is" : "are"} on the team too. `,
+                      `Este es el dueño principal. ${joinNames(others.map(displayName))} también ${others.length === 1 ? "está" : "están"} en el equipo. `
+                    )}
+                    <Link href="/app/team" className="text-foreground underline-offset-4 hover:underline">
+                      {t("Change who hears what in Team and access", "Cambia quién recibe qué en Equipo y acceso")}
+                    </Link>
+                  </span>
+                </p>
+              )}
             </div>
             <Field data-invalid={!!errors.contactName}>
               <FieldLabel htmlFor="biz-contact-name">{t("Name", "Nombre")}</FieldLabel>
@@ -442,6 +490,37 @@ export default function BusinessProfilePage() {
           <Button type="submit">{t("Save and continue", "Guardar y continuar")}</Button>
         </StepActions>
       </form>
+
+      <AlertDialog open={!!dropping} onOpenChange={(o) => !o && setDropping(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t(
+                `Remove ${dropping?.name || "this location"}?`,
+                `¿Quitar ${dropping?.name || "esta ubicación"}?`
+              )}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t(
+                `${joinNames(droppingManagers.map(displayName))} ${droppingManagers.length === 1 ? "manages" : "manage"} it. They stay on the team but lose this location; anyone left with no locations sees nothing until you give them one in Team and access. Its past concerns stay on the record.`,
+                `${joinNames(droppingManagers.map(displayName))} ${droppingManagers.length === 1 ? "la maneja" : "la manejan"}. Siguen en el equipo pero pierden esta ubicación; quien se quede sin lugares no ve nada hasta que le des uno en Equipo y acceso. Sus inquietudes pasadas se quedan en el registro.`
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("Keep it", "Dejarla")}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                if (dropping) removeLocation(dropping.id)
+                setDropping(null)
+              }}
+            >
+              {t("Remove location", "Quitar ubicación")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </SetupFrame>
   )
 }

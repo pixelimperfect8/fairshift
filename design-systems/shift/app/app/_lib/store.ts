@@ -4,6 +4,8 @@
 // localStorage, so a walkthrough survives a reload and "Start over" clears it.
 import { useSyncExternalStore } from "react"
 
+import type { Team } from "./team"
+
 export type Schedule = "weekly" | "biweekly" | "semimonthly" | "monthly" | "custom"
 
 export type Location = { id: string; name: string }
@@ -42,9 +44,15 @@ export type State = {
    * note, the date (yyyy-mm-dd) and the time of day it was saved.
    */
   addressed?: Record<string, AddressedNote>
+  /**
+   * The people who can open the dashboard (_lib/team.ts). Older saved states
+   * have none: teamOf() makes the profile's contact the first owner.
+   */
+  team?: Team
 }
 
-export type AddressedNote = { note: string; on: string; at: string }
+/** `by` is the team member who wrote it; older notes have none (the main owner). */
+export type AddressedNote = { note: string; on: string; at: string; by?: string }
 
 const KEY = "fairshift-onboarding-prototype-v1"
 
