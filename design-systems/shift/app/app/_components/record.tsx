@@ -10,7 +10,7 @@
 // - AddressForm: marking a concern addressed, with an editable note
 // - RoutingNote, RoutingRule, LockLine, ExportButton
 // - answer summaries for the every-reply views
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { cn } from "cn"
 import { HugeiconsIcon } from "@hugeicons/react"
 import {
@@ -61,6 +61,14 @@ import {
 } from "../_lib/ledger"
 import { recordExport } from "../_lib/statement"
 import { setState, type State } from "../_lib/store"
+import { urgencyOf } from "../_lib/alerts"
+import {
+  ADDRESS_EVENT,
+  AgeText,
+  ConcernClock,
+  UrgentBadge,
+  urgentFirst,
+} from "./concern-messages"
 
 /** who is writing a note: a team member (team.ts) */
 type Author = { id: string; name: string }
@@ -377,16 +385,38 @@ export function ConcernAccordion({
   const t = useT()
   // undefined: the first row is open; null: the owner closed them all
   const [openId, setOpenId] = useState<string | null | undefined>(undefined)
+  // grouped by the payday check-in each concern came from, newest first, but
+  // urgent concerns first (alerts.ts): their group leads, and they lead it
+  const urgent = new Set(concerns.filter((c) => urgencyOf(c)).map((c) => c.id))
+  const paydays = [...new Set(concerns.map((c) => c.raised))].sort(
+    (x, y) =>
+      Number(concerns.some((c) => c.raised === y && urgent.has(c.id))) -
+        Number(concerns.some((c) => c.raised === x && urgent.has(c.id))) ||
+      y.localeCompare(x)
+  )
+  const inGroup = (iso: string) =>
+    urgentFirst(concerns.filter((c) => c.raised === iso))
+  const firstId = paydays.length ? inGroup(paydays[0])[0]?.id : undefined
   const current =
     openId === null
       ? null
       : openId !== undefined && concerns.some((c) => c.id === openId)
         ? openId
-        : concerns[0]?.id
-  // grouped by the payday check-in each concern came from, newest first
-  const paydays = [...new Set(concerns.map((c) => c.raised))].sort((x, y) =>
-    y.localeCompare(x)
-  )
+        : firstId
+  // "Mark it addressed" in a reminder preview: open that concern at its note
+  useEffect(() => {
+    const go = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail
+      setOpenId(id)
+      setTimeout(() => {
+        const note = document.getElementById(`note-${id}`)
+        note?.scrollIntoView({ block: "center", behavior: "smooth" })
+        note?.focus({ preventScroll: true })
+      }, 350)
+    }
+    window.addEventListener(ADDRESS_EVENT, go)
+    return () => window.removeEventListener(ADDRESS_EVENT, go)
+  }, [])
   const row = (c: ConcernDetail) => {
     const expanded = c.id === current
     const bodyId = `concern-body-${c.id}`
@@ -400,6 +430,7 @@ export function ConcernAccordion({
           className="-mx-3 my-1 flex w-[calc(100%+1.5rem)] items-center gap-6 rounded-lg px-3 py-3 text-left hover:bg-foreground/[0.04]"
         >
           <span className="min-w-0 flex-1">
+            <UrgentBadge concern={c} className="mb-1 sm:hidden" />
             <span className="block type-label">{c.what}</span>
             <span className="block type-small text-muted-foreground">
               {c.where} ·{" "}
@@ -410,9 +441,16 @@ export function ConcernAccordion({
               {c.namesManager
                 ? t(" · routed past the manager", " · no fue al encargado")
                 : ""}
+              {!c.addressedOn && (
+                <>
+                  {" · "}
+                  <AgeText concern={c} />
+                </>
+              )}
             </span>
           </span>
           {/* status on the right, then the chevron */}
+          <UrgentBadge concern={c} className="shrink-0 max-sm:hidden" />
           <Badge
             variant={c.addressedOn ? "success" : "warning"}
             className="shrink-0"
@@ -452,7 +490,7 @@ export function ConcernAccordion({
             {formatDate(iso)}
           </h2>
           <ul className="mt-4 border-t">
-            {concerns.filter((c) => c.raised === iso).map(row)}
+            {inGroup(iso).map(row)}
           </ul>
         </section>
       ))}
@@ -496,6 +534,13 @@ export function ConcernPanel({
           {formatDate(concern.raised, "short")}
         </span>
       </div>
+
+      {/* how long it has been open, the urgent alert and the reminders (alerts.ts) */}
+      {isOpen && (
+        <div className={header ? "mt-4" : ""}>
+          <ConcernClock concern={concern} />
+        </div>
+      )}
 
       <div className="mt-6">
         <PeopleThreads

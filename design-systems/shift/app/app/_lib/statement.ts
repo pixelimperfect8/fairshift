@@ -40,7 +40,16 @@ export type ConsentSection = {
 
 export type StatementStatus = "closed" | "open" | "current"
 
-export type LogKind = "sent" | "reply" | "no-reply" | "raised" | "routed" | "addressed" | "exported"
+export type LogKind =
+  | "sent"
+  | "reply"
+  | "no-reply"
+  | "raised"
+  | "routed"
+  | "alert"
+  | "reminder"
+  | "addressed"
+  | "exported"
 
 /** One line of a statement's log. */
 export type LogLine = {
@@ -58,6 +67,8 @@ export type LogLine = {
   text: string
   checkin?: Checkin
   concernId?: string
+  /** an urgent alert or a reminder: who it went to, and how */
+  to?: string
 }
 
 export type StatementConcern = {
@@ -325,14 +336,15 @@ function compose(
         translation: said?.alt ?? "",
       }
     })
-    const raisedIso = isoStamp(c.raised, "6:00 PM")
+    // when the reply came in: 6:00 PM on payday, or later for a late reply
+    const raisedIso = isoStamp(c.receivedOn, c.receivedAt)
     const doneIso = c.addressedOn ? isoStamp(c.addressedOn, c.addressedAt) : undefined
     return {
       id: c.id,
       what: c.what,
       where: c.where,
-      raised: c.raised,
-      raisedAt: "6:00 PM",
+      raised: c.receivedOn,
+      raisedAt: c.receivedAt,
       people,
       sentTo: c.sentTo,
       namesManager: c.namesManager,
@@ -424,14 +436,17 @@ function compose(
               ? tr(`Concern raised: ${c.what}.`, `Inquietud recibida: ${c.what}.`)
               : e.kind === "routed"
                 ? c.routing
-                : tr(`Addressed: ${c.what}. Note: ${e.detail}`, `Atendida: ${c.what}. Nota: ${e.detail}`),
+                : e.kind === "alert" || e.kind === "reminder"
+                  ? `${c.what}. ${e.detail}`
+                  : tr(`Addressed: ${c.what}. Note: ${e.detail}`, `Atendida: ${c.what}. Nota: ${e.detail}`),
+          ...(e.to && { to: e.to }),
         })
       )
     } else if (e.kind === "exported" && e.statement === key && (e.where ?? "") === loc) {
       log.push(line(e, { kind: "exported", person: e.by, location: e.where ?? tr("All locations", "Todos los lugares"), text: e.detail }))
     }
   }
-  const order: LogKind[] = ["sent", "reply", "no-reply", "raised", "routed", "addressed", "exported"]
+  const order: LogKind[] = ["sent", "reply", "no-reply", "raised", "routed", "alert", "reminder", "addressed", "exported"]
   log.sort(
     (a, b) =>
       a.date.localeCompare(b.date) ||
@@ -647,7 +662,7 @@ export function statementCsv(st: Statement) {
       ck.answers.forEach((a, k) => {
         const q = `${tr("Q", "P")}${k + 1}: ${es ? ASK[a.topic].es : ASK[a.topic].en}`
         const concern = a.reply === "2" ? concernOf(l.date, l.person, a.topic) : undefined
-        const ts = a.time ? isoStamp(l.date, a.time) : ""
+        const ts = a.time ? isoStamp(a.on ?? l.date, a.time) : ""
         row({
           0: st.number, 1: l.id, 2: ts, 3: tr("Reply", "Respuesta"), 4: l.person, 5: l.location, 6: l.manager ?? "",
           7: q, 8: answerWord(a, true), 9: a.reply ?? "", 11: concern?.id ?? "",
@@ -669,6 +684,12 @@ export function statementCsv(st: Statement) {
         0: st.number, 1: l.id, 2: l.iso, 3: tr("Routed", "Redirigida"), 4: "FairShift", 5: l.location,
         6: c.namesManager ?? "", 7: c.what, 11: c.id, 12: c.sentTo, 13: c.routing,
       })
+    } else if (c && (l.kind === "alert" || l.kind === "reminder")) {
+      row({
+        0: st.number, 1: l.id, 2: l.iso,
+        3: l.kind === "alert" ? tr("Urgent alert sent", "Aviso urgente enviado") : tr("Reminder sent", "Recordatorio enviado"),
+        4: "FairShift", 5: l.location, 7: c.what, 11: c.id, 12: l.to ?? "", 13: l.text,
+      })
     } else if (c && l.kind === "addressed") {
       row({
         0: st.number, 1: l.id, 2: l.iso, 3: tr("Addressed", "Atendida"), 4: l.person, 5: l.location, 7: c.what,
@@ -683,7 +704,7 @@ export function statementCsv(st: Statement) {
 }
 
 const topicOf = (id: string): Topic =>
-  ({ "meal-breaks": "breaks", overtime: "pay", "wash-station": "workspace", ladder: "safety", respect: "respect", "rest-break": "breaks" } as Record<string, Topic>)[id] ?? "breaks"
+  ({ "meal-breaks": "breaks", overtime: "pay", "wash-station": "workspace", ladder: "safety", respect: "respect", "rest-break": "breaks", forklift: "safety" } as Record<string, Topic>)[id] ?? "breaks"
 
 // ---- files and the export entry ------------------------------------------------
 

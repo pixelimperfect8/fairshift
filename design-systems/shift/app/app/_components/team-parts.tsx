@@ -161,6 +161,7 @@ export function useNotifyLine() {
             : t("all locations", "todos los lugares")
           : joinNames(locations.filter((l) => (n.where as string[]).includes(l.id)).map((l) => l.name))
       parts.push(t(`Concerns at ${where || "no locations"} by ${ways}`, `Inquietudes de ${where || "ningún lugar"} por ${ways}`))
+      if (n.reminders === false) parts.push(t("no reminders", "sin recordatorios"))
     }
     if (n.summary) parts.push(t("payday summary", "resumen del día de pago"))
     return parts.join(" · ")
@@ -253,6 +254,25 @@ export function AlertFields({
                 : t("Add an email to get alerts by email.", "Agrega un correo para recibir avisos por correo.")}
             </p>
           )}
+          {/* reminders ride on the alerts: same channels, same locations (alerts.ts) */}
+          <Field orientation="horizontal">
+            <Checkbox
+              id={`${idPrefix}-reminders`}
+              checked={notify.reminders !== false}
+              onCheckedChange={(v) => set({ reminders: v === true })}
+            />
+            <FieldContent>
+              <FieldLabel htmlFor={`${idPrefix}-reminders`} className="font-normal">
+                {t("Reminders while a concern is open", "Recordatorios mientras una inquietud siga abierta")}
+              </FieldLabel>
+              <FieldDescription>
+                {t(
+                  "At 24, 48 and 72 hours, a week, then monthly, until it’s marked addressed. From 72 hours owners get them anyway.",
+                  "A las 24, 48 y 72 horas, a la semana y luego cada mes, hasta que se marque como atendida. Desde las 72 horas los dueños los reciben de todos modos."
+                )}
+              </FieldDescription>
+            </FieldContent>
+          </Field>
           {!notify.text && !notify.email && (
             <p className="type-small text-warning">
               {t("Choose text, email or both, or turn alerts off.", "Elige texto, correo o ambos, o apaga los avisos.")}

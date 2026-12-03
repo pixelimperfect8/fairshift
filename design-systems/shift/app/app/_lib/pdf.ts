@@ -344,6 +344,8 @@ export function statementPdf(st: Statement, hash: string): Blob {
       "no-reply": tr("No reply", "Sin respuesta"),
       raised: tr("Concern", "Inquietud"),
       routed: tr("Routed", "Redirigida"),
+      alert: tr("Urgent alert", "Aviso urgente"),
+      reminder: tr("Reminder", "Recordatorio"),
       addressed: tr("Addressed", "Atendida"),
       exported: tr("Exported", "Exportado"),
     })[k] ?? k

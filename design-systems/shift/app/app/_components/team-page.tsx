@@ -84,6 +84,7 @@ import {
   TransferDialog,
   useNotifyLine,
 } from "./team-parts"
+import { MessagesWeSend } from "./concern-messages"
 
 export function TeamPage() {
   const state = usePrototype()
@@ -246,6 +247,8 @@ function ManageTeam({ state }: { state: State }) {
           </h2>
           <TeamRouting state={state} />
         </section>
+
+        <MessagesWeSend state={state} />
 
         <RolesTable />
 

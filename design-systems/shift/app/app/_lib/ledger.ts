@@ -21,6 +21,7 @@ import {
   type Topic,
 } from "./questions"
 import { noteAuthor, sentToNames } from "./team"
+import { messageEntries } from "./alerts"
 
 // ---- questions ----------------------------------------------------------------
 
@@ -67,7 +68,13 @@ export type Answer = {
   /** what they wrote after an answer that signals a problem */
   said?: Line
   time?: string
+  /** the date it came in, when that was after payday (a late reply) */
+  on?: string
 }
+
+/** An answer's time, with its date when it came in after payday. */
+const answeredAt = (a?: Answer) =>
+  !a?.time ? "" : a.on ? `${formatDate(a.on, "short")}, ${a.time}` : a.time
 
 /** One person's check-in on one payday. */
 export type Checkin = {
@@ -105,14 +112,14 @@ export function checkinThread(c: Checkin, business: string, only?: Topic): Threa
       messages.push(note("Left this one unanswered.", "Dejó esta pregunta sin responder."))
       return
     }
-    messages.push({ from: "worker", text: a.reply, lang, time: a.time ?? "", topic: a.topic })
+    messages.push({ from: "worker", text: a.reply, lang, time: answeredAt(a), topic: a.topic })
     if (a.said && raisesConcern(a.topic, a.reply)) {
-      messages.push({ from: "fairshift", text: say(FOLLOW_UP), alt: alt(FOLLOW_UP), lang, time: a.time ?? "" })
-      messages.push({ from: "worker", text: say(a.said), alt: alt(a.said), lang, time: a.time ?? "" })
+      messages.push({ from: "fairshift", text: say(FOLLOW_UP), alt: alt(FOLLOW_UP), lang, time: answeredAt(a) })
+      messages.push({ from: "worker", text: say(a.said), alt: alt(a.said), lang, time: answeredAt(a) })
     }
   })
   if (!only && c.answered)
-    messages.push({ from: "fairshift", text: say(CLOSING), alt: alt(CLOSING), lang, time: c.answers.at(-1)?.time ?? "" })
+    messages.push({ from: "fairshift", text: say(CLOSING), alt: alt(CLOSING), lang, time: answeredAt(c.answers.at(-1)) })
   return { worker: c.worker, messages }
 }
 
@@ -158,7 +165,16 @@ const CONCERN_ES: Record<string, { what: string; did: string; next?: string }> =
     what: "Descanso de la tarde recortado",
     did: "Los horarios de descanso se publicaron en la estación de lavado y se confirmaron con el encargado de la cuadrilla.",
   },
+  forklift: {
+    what: "Los frenos del montacargas fallan",
+    did: "El montacargas se sacó de uso hasta que se repararon los frenos.",
+    next: "Saca el montacargas de uso hoy y mantenlo fuera hasta que reparen los frenos. Dile a la cuadrilla del empaque qué equipo usar mientras tanto.",
+  },
 }
+
+/** A concern's summary in a given language, for a message to someone who reads it. */
+export const concernWhatIn = (c: Concern, lang: "en" | "es") =>
+  lang === "es" ? (CONCERN_ES[c.id]?.what ?? c.what) : c.what
 
 /**
  * A concern's words in the current language. A note someone typed is kept as
@@ -182,6 +198,7 @@ const CONCERN_TOPIC: Record<string, Topic> = {
   ladder: "safety",
   respect: "respect",
   "rest-break": "breaks",
+  forklift: "safety",
 }
 const concernTopic = (c: Concern): Topic => CONCERN_TOPIC[c.id] ?? "breaks"
 
@@ -231,6 +248,13 @@ function concernWords(c: Concern, manager: string): Line[] {
           en: `${first(manager)} yells at us in front of everyone when the line is slow.`,
         },
       ]
+    case "forklift":
+      return [
+        {
+          es: "Los frenos del montacargas están fallando. Ayer se fue contra la fila de tarimas y casi le pega a alguien.",
+          en: "The forklift brakes are slipping. Yesterday it rolled into the pallet line and almost hit someone.",
+        },
+      ]
     default:
       return [{ es: "El descanso de la tarde fue de 5 minutos, no de 10.", en: "The afternoon rest break was 5 minutes, not 10." }]
   }
@@ -248,6 +272,9 @@ export type ConcernDetail = Concern & {
   addressedAt?: string
   /** who wrote the note that marked it addressed (team.ts) */
   addressedBy?: string
+  /** when the reply that raised it came in: 6:00 PM on payday, or later for a late reply */
+  receivedOn: string
+  receivedAt: string
 }
 
 // ---- building it all ----------------------------------------------------------
@@ -305,9 +332,10 @@ export function buildRecordData(roster: State) {
     // out so this holds, but keep it true if the history changes
     for (const t of new Set(raisedHere.map(concernTopic)))
       if (!topics.includes(t)) topics[topics.length - 1] = t
-    const reporters = new Map<string, { topic: Topic; said: Line }>()
+    const reporters = new Map<string, { topic: Topic; said: Line; late?: { on: string; at: string } }>()
     for (const c of raisedHere)
-      for (const r of raisedBy.get(c.id) ?? []) reporters.set(r.worker.name, { topic: concernTopic(c), said: r.said })
+      for (const r of raisedBy.get(c.id) ?? [])
+        reporters.set(r.worker.name, { topic: concernTopic(c), said: r.said, late: c.late })
 
     p.byLocation.forEach((loc, li) => {
       const here = workers.filter((w) => w.location === loc.name)
@@ -324,7 +352,14 @@ export function buildRecordData(roster: State) {
         const answers: Answer[] = topics.map((topic, k) => {
           minute += 1 + (hash(w.name + p.iso + k) % 3)
           const time = clock(minute)
-          if (mine?.topic === topic) return { topic, reply: concerningReply(topic), said: mine.said, time }
+          if (mine?.topic === topic)
+            return {
+              topic,
+              reply: concerningReply(topic),
+              said: mine.said,
+              time: mine.late?.at ?? time,
+              ...(mine.late && { on: mine.late.on }),
+            }
           // now and then someone leaves a later question unanswered
           if (k > 0 && hash(w.name + p.iso + topic) % 11 === 0) return { topic, reply: null }
           return { topic, reply: fineReply(topic, hash(w.name + p.iso)), time }
@@ -348,6 +383,8 @@ export function buildRecordData(roster: State) {
       topic,
       threads,
       namesManager,
+      receivedOn: c.late?.on ?? c.raised,
+      receivedAt: c.late?.at ?? "6:00 PM",
       sentTo: sentToNames(state, { where: c.where, namesManager, raisedBy: threads.map((t) => t.worker.name) }),
       addressedBy: c.addressedOn ? noteAuthor(state, c.id) : undefined,
       addressedAt: c.addressedOn
@@ -368,7 +405,8 @@ export const buildDetails = (state: State) => buildRecordData(state)
 
 // ---- the ledger ---------------------------------------------------------------
 
-export type EntryKind = "check-in" | "raised" | "routed" | "addressed" | "exported" | "consent"
+/** alert: an urgent alert sent; reminder: a reminder that a concern is still open (alerts.ts) */
+export type EntryKind = "check-in" | "raised" | "routed" | "alert" | "reminder" | "addressed" | "exported" | "consent"
 
 export type Entry = Partial<Pick<ConsentEntry, "person" | "consent" | "people">> & {
   /** in the order written, starting at 1; never reused */
@@ -385,12 +423,16 @@ export type Entry = Partial<Pick<ConsentEntry, "person" | "consent" | "people">>
   payday?: string
   /** for an export, the statement it was (its key, see _lib/statement.ts) */
   statement?: string
+  /** for an alert or a reminder: who it went to, and how, in one line */
+  to?: string
 }
 
 const entryLabel: Record<EntryKind, Line> = {
   "check-in": { en: "Check-in sent", es: "Check-in enviado" },
   raised: { en: "Concern raised", es: "Inquietud recibida" },
   routed: { en: "Routed", es: "Redirigida" },
+  alert: { en: "Urgent alert sent", es: "Aviso urgente enviado" },
+  reminder: { en: "Reminder sent", es: "Recordatorio enviado" },
   addressed: { en: "Addressed", es: "Atendida" },
   exported: { en: "Exported", es: "Exportado" },
   consent: { en: "Consent", es: "Consentimiento" },
@@ -419,8 +461,8 @@ export function buildLedger(state: State) {
     for (const c of concerns.filter((x) => x.raised === p.iso)) {
       const people = c.threads.map((t) => t.worker.name).join(tr(" and ", " y "))
       raw.push({
-        date: c.raised,
-        time: "6:00 PM",
+        date: c.receivedOn,
+        time: c.receivedAt,
         kind: "raised",
         title: c.what,
         detail: tr(
@@ -433,8 +475,8 @@ export function buildLedger(state: State) {
       })
       if (c.namesManager)
         raw.push({
-          date: c.raised,
-          time: "6:00 PM",
+          date: c.receivedOn,
+          time: c.receivedAt,
           kind: "routed",
           title: c.what,
           detail: tr(
@@ -447,6 +489,8 @@ export function buildLedger(state: State) {
         })
     }
   }
+  // urgent alerts and reminders, as sent: they stop when a concern is addressed
+  for (const c of concerns) raw.push(...messageEntries(state, c))
   for (const c of concerns)
     if (c.addressedOn)
       raw.push({
@@ -482,7 +526,7 @@ export function buildLedger(state: State) {
     const [, h, m, ap] = t.match(/(\d+):(\d+) (AM|PM)/) ?? ["", "0", "0", "AM"]
     return ((+h % 12) + (ap === "PM" ? 12 : 0)) * 60 + +m
   }
-  const order: EntryKind[] = ["check-in", "raised", "routed", "addressed", "exported", "consent"]
+  const order: EntryKind[] = ["check-in", "raised", "routed", "alert", "reminder", "addressed", "exported", "consent"]
   const sorted = raw.sort(
     (a, b) =>
       a.date.localeCompare(b.date) ||
