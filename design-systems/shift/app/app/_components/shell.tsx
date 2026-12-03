@@ -247,7 +247,7 @@ function SetupProgress({ current }: { current: StepKey }) {
 
   return (
     <nav aria-label={t("Setup progress", "Progreso de la configuración")}>
-      <ol className="grid grid-cols-3 gap-2 sm:gap-3">
+      <ol className="grid grid-cols-3 items-end gap-2 sm:gap-3">
         {steps.map((step, i) => {
           const filled = i <= currentIndex
           const isCurrent = i === currentIndex
@@ -255,7 +255,7 @@ function SetupProgress({ current }: { current: StepKey }) {
           const label = (
             <span
               className={cn(
-                "block pt-3 type-label",
+                "block pb-3 type-label",
                 isCurrent ? "text-foreground" : "text-muted-foreground",
                 !isCurrent && "max-sm:sr-only"
               )}
@@ -265,13 +265,6 @@ function SetupProgress({ current }: { current: StepKey }) {
           )
           return (
             <li key={step.key} aria-current={isCurrent ? "step" : undefined}>
-              <span
-                aria-hidden
-                className={cn(
-                  "block h-0.5",
-                  filled ? "bg-primary" : "bg-foreground/10"
-                )}
-              />
               {canVisit ? (
                 <Link
                   href={step.href}
@@ -282,6 +275,13 @@ function SetupProgress({ current }: { current: StepKey }) {
               ) : (
                 label
               )}
+              <span
+                aria-hidden
+                className={cn(
+                  "block h-0.5",
+                  filled ? "bg-primary" : "bg-foreground/10"
+                )}
+              />
             </li>
           )
         })}
