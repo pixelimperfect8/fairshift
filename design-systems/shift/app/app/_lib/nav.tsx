@@ -22,6 +22,8 @@ const screens = {
   "/app/optin": "optin",
   "/app/checkin": "checkin",
   "/app/privacy": "privacy",
+  // FairShift's own staff console (internal)
+  "/app/admin": "admin",
 } as const
 
 export type Screen = (typeof screens)[keyof typeof screens]
