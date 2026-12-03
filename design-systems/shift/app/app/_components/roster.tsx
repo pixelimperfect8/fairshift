@@ -9,6 +9,7 @@ import { cn } from "cn"
 import { HugeiconsIcon } from "@hugeicons/react"
 import {
   Delete02Icon,
+  FilterHorizontalIcon,
   Undo02Icon,
   PencilEdit02Icon,
   Search01Icon,
@@ -50,6 +51,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { toast } from "@/components/ui/toast"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 
 import {
   formatDate,
@@ -236,57 +238,57 @@ export function RosterList({
         )}
       </div>
 
-      {filters.length > 0 && (
-        <div
-          role="radiogroup"
-          aria-label={t("Show people by status", "Mostrar personas por estado")}
-          className="mt-6 flex flex-wrap gap-2"
-        >
-          {filters.map((f) => {
-            const on = filter === f.value
-            return (
-              <button
-                key={f.value}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                onClick={() => setFilter(f.value)}
-                className={cn(
-                  "inline-flex h-8 items-center gap-1.5 rounded-lg px-3 type-small transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
-                  // the chosen filter is blue, like a selected tab, never black
-                  on
-                    ? "bg-primary/10 text-primary"
-                    : "bg-foreground/[0.06] text-foreground hover:bg-foreground/[0.1]"
-                )}
-              >
-                {f.label}
-                <span className={cn("tabular-nums", on ? "text-primary/70" : "text-muted-foreground")}>
-                  {f.n}
+      <div className="mt-6 flex flex-wrap items-center gap-2">
+        <InputGroup className="max-w-sm flex-1 basis-64">
+          <InputGroupInput
+            type="search"
+            aria-label={t("Search the roster", "Buscar en la lista de trabajadores")}
+            placeholder={t(
+              "Search by name, number, location or manager",
+              "Busca por nombre, número, ubicación o encargado"
+            )}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <InputGroupAddon>
+            <HugeiconsIcon icon={Search01Icon} strokeWidth={2} />
+          </InputGroupAddon>
+        </InputGroup>
+        {filters.length > 0 && (
+          <Select
+            value={filter}
+            onValueChange={(v) => v != null && setFilter(v as typeof filter)}
+          >
+            <SelectTrigger
+              aria-label={t("Show people by status", "Mostrar personas por estado")}
+              className={cn("w-auto min-w-44", filter !== "all" && "bg-primary/10 text-primary")}
+            >
+              <HugeiconsIcon icon={FilterHorizontalIcon} strokeWidth={2} className="size-4 opacity-70" />
+              <span data-slot="select-value" className="flex flex-1 items-center gap-1.5 truncate text-left">
+                {filter === "all"
+                  ? t("All statuses", "Todos los estados")
+                  : filters.find((f) => f.value === filter)?.label}
+                <span className="tabular-nums opacity-60">
+                  {filters.find((f) => f.value === filter)?.n}
                 </span>
-              </button>
-            )
-          })}
-        </div>
-      )}
+              </span>
+            </SelectTrigger>
+            <SelectContent>
+              {filters.map((f) => (
+                <SelectItem key={f.value} value={f.value}>
+                  <span className="flex w-full items-center justify-between gap-6">
+                    {f.value === "all" ? t("All statuses", "Todos los estados") : f.label}
+                    <span className="tabular-nums text-muted-foreground">{f.n}</span>
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+      </div>
       {filter !== "all" && filterNote[filter] && (
         <p className="type-small mt-3 max-w-[40rem] text-muted-foreground">{filterNote[filter]}</p>
       )}
-
-      <InputGroup className="mt-6 max-w-sm">
-        <InputGroupInput
-          type="search"
-          aria-label={t("Search the roster", "Buscar en la lista de trabajadores")}
-          placeholder={t(
-            "Search by name, number, location or manager",
-            "Busca por nombre, número, ubicación o encargado"
-          )}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <InputGroupAddon>
-          <HugeiconsIcon icon={Search01Icon} strokeWidth={2} />
-        </InputGroupAddon>
-      </InputGroup>
 
       <div className="mt-6">
         {filter === "removed" ? (
@@ -537,10 +539,13 @@ export function RosterRows({
     return r.issue ? (
       <Badge variant="warning">{r.issue}</Badge>
     ) : info ? (
-      <span className="flex flex-col items-start gap-0.5">
-        <StatusBadge status={info.status} />
-        <span className="type-small text-muted-foreground">{statusLine(t, info)}</span>
-      </span>
+      // the date and how sit in a tooltip, not under the chip
+      <Tooltip>
+        <TooltipTrigger render={<span className="inline-flex" tabIndex={0} />}>
+          <StatusBadge status={info.status} />
+        </TooltipTrigger>
+        <TooltipContent>{statusLine(t, info)}</TooltipContent>
+      </Tooltip>
     ) : (
       <span className="text-muted-foreground">{t("Ready", "Lista")}</span>
     )
