@@ -56,6 +56,7 @@ import {
   type ConcernDetail,
   type Thread,
 } from "../_lib/ledger"
+import { recordExport } from "../_lib/statement"
 import { setState, type State } from "../_lib/store"
 
 // ---- one thread ---------------------------------------------------------------
@@ -688,6 +689,12 @@ export function ExportButton({
       onClick={() => {
         try {
           const name = downloadRecord(state)
+          recordExport(
+            { key: "record", number: "record", location: "", kind: "range", from: todayISO(), to: todayISO() },
+            "csv",
+            state.profile.contactName,
+            t("Full record (CSV)", "Registro completo (CSV)")
+          )
           toast.add({
             type: "success",
             title: t("Record exported", "Registro exportado"),

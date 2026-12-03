@@ -20,6 +20,7 @@ import { tr, useT } from "../_lib/i18n"
 import { HugeiconsIcon } from "@hugeicons/react"
 import {
   CheckmarkCircle02Icon,
+  File01Icon,
   InboxIcon,
   LeftToRightListBulletIcon,
   UserGroupIcon,
@@ -86,7 +87,7 @@ export function loadSampleDashboard() {
 
 // ---- the views of the set-up dashboard ------------------------------------------
 
-export type DashView = "needs" | "records" | "roster"
+export type DashView = "needs" | "records" | "roster" | "statements"
 
 /**
  * "Needs you", "All records" and "Roster", as line tabs under the top band, so
@@ -139,7 +140,12 @@ export function DashTabs({
         style={{ top }}
       >
         <div className="fs-wrap flex items-center justify-between gap-4 pt-3">
-          <Tabs value={value} onValueChange={(v) => onChange(v as DashView)}>
+          {/* four tabs outgrow a phone: there they scroll sideways */}
+          <Tabs
+            value={value}
+            onValueChange={(v) => onChange(v as DashView)}
+            className="min-w-0 max-sm:overflow-x-auto max-sm:[scrollbar-width:none]"
+          >
             <TabsList
               variant="line"
               aria-label={t("Dashboard sections", "Secciones del panel")}
@@ -170,6 +176,10 @@ export function DashTabs({
                   </span>
                 </TabsTrigger>
               )}
+              <TabsTrigger value="statements" className={tabClass}>
+                <TabIcon icon={File01Icon} />
+                {t("Statements", "Informes")}
+              </TabsTrigger>
             </TabsList>
           </Tabs>
           {actions && (
