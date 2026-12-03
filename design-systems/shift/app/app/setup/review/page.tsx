@@ -29,7 +29,15 @@ import {
   upcomingCustomDates,
 } from "../../_lib/data"
 import { useT } from "../../_lib/i18n"
+import { ASK, ROTATION, topicName, type Topic } from "../../_lib/questions"
 import { setState, useHydrated, usePrototype } from "../../_lib/store"
+
+// how often each question goes out, from questionsFor in questions.ts
+const QUESTION_PLAN: { topic: Topic; en: string; es: string }[] = [
+  { topic: "breaks", en: "Every payday", es: "Cada día de pago" },
+  { topic: "pay", en: "Every other payday", es: "Cada dos días de pago" },
+  ...ROTATION.map((topic) => ({ topic, en: "In rotation", es: "En rotación" })),
+]
 
 const countBy = (values: string[]) => {
   const counts = new Map<string, number>()
@@ -213,6 +221,28 @@ export default function ReviewPage() {
             )}
           </p>
 
+          <h3 id="question-plan" className="type-label mt-10">
+            {t("Which questions go out", "Qué preguntas se envían")}
+          </h3>
+          <p className="type-small mt-1 text-muted-foreground">
+            {t(
+              "Breaks every payday, pay every other payday, and the rest from the rotation, two at a time or one when pay is asked.",
+              "Descansos cada día de pago, pago cada dos días de pago, y el resto de la rotación, dos a la vez o una cuando se pregunta por el pago."
+            )}
+          </p>
+          <ul aria-labelledby="question-plan" className="mt-4 border-t">
+            {QUESTION_PLAN.map(({ topic, en, es }) => (
+              <li key={topic} className="border-b py-3">
+                <div className="flex items-baseline justify-between gap-4">
+                  <span className="type-small">{topicName(topic)}</span>
+                  <span className="type-small shrink-0 text-muted-foreground">{t(en, es)}</span>
+                </div>
+                <p className="type-small mt-0.5 text-muted-foreground">
+                  {t(ASK[topic].en, ASK[topic].es)}
+                </p>
+              </li>
+            ))}
+          </ul>
           <InvitePreview />
         </section>
       </div>
@@ -263,7 +293,7 @@ function InvitePreview() {
         <Button variant="outline" onClick={() => setOpen(true)}>
           {t(`Everything ${firstName(worker.name)} gets`, `Todo lo que recibe ${firstName(worker.name)}`)}
         </Button>
-        <Button variant="outline" nativeButton={false} render={<Link href={`/app/join?w=${worker.id}`} />}>
+        <Button variant="outline" nativeButton={false} render={<Link href={`/app/optin?w=${worker.id}`} />}>
           {t("Preview the consent page", "Ver la página de consentimiento")}
         </Button>
         <Button variant="outline" nativeButton={false} render={<Link href={`/app/checkin?w=${worker.id}`} />}>

@@ -66,6 +66,7 @@ import {
   type Sheet,
 } from "../_lib/data"
 import { useLang, useT } from "../_lib/i18n"
+import { accessFor } from "../_lib/access"
 import { appendConsent, removalOf, removeWorker, restoreWorker, type RemovedWorker } from "../_lib/consent"
 import { newId, setState, usePrototype, type Location, type Worker } from "../_lib/store"
 import {
@@ -110,10 +111,11 @@ export function RosterList({
 }: {
   workers: Worker[]
   locations: Location[]
-  onAdd: () => void
-  onUpload: () => void
-  onEdit: (w: Worker) => void
-  onRemove: (w: Worker) => void
+  /** leave out the four handlers for a read-only list (a role that can't edit) */
+  onAdd?: () => void
+  onUpload?: () => void
+  onEdit?: (w: Worker) => void
+  onRemove?: (w: Worker) => void
   /** the Add a person / Upload more buttons, for a page that tracks when they scroll away */
   actionsRef?: React.Ref<HTMLDivElement>
 }) {
@@ -126,7 +128,11 @@ export function RosterList({
   const [query, setQuery] = useState("")
   const [filter, setFilter] = useState<WorkerStatus | "all" | "removed">("all")
   const [openId, setOpenId] = useState<string | null>(null)
-  const removed = state.removed ?? []
+  // a role that can't change the roster gets no handlers: no owner actions either
+  const readOnly = !onEdit || !onRemove
+  // removed people follow the same rule as the roster (a location manager sees their locations)
+  const access = useMemo(() => accessFor(state), [state])
+  const removed = (state.removed ?? []).filter((w) => access.seesWorker(w))
   const q = query.trim().toLowerCase()
   const matches = (w: Worker) =>
     !q ||
@@ -219,13 +225,15 @@ export function RosterList({
             </p>
           )}
         </div>
-        <div ref={actionsRef} className="flex flex-wrap gap-2">
-          <AddPersonButton onClick={onAdd} />
-          <Button variant="outline" onClick={onUpload}>
-            <HugeiconsIcon icon={Upload04Icon} strokeWidth={2} data-icon="inline-start" />
-            {t("Upload more", "Subir más")}
-          </Button>
-        </div>
+        {onAdd && onUpload && (
+          <div ref={actionsRef} className="flex flex-wrap gap-2">
+            <AddPersonButton onClick={onAdd} />
+            <Button variant="outline" onClick={onUpload}>
+              <HugeiconsIcon icon={Upload04Icon} strokeWidth={2} data-icon="inline-start" />
+              {t("Upload more", "Subir más")}
+            </Button>
+          </div>
+        )}
       </div>
 
       {filters.length > 0 && (
@@ -281,7 +289,7 @@ export function RosterList({
 
       <div className="mt-6">
         {filter === "removed" ? (
-          <RemovedRows rows={shownRemoved} onOpen={(w) => setOpenId(w.id)} />
+          <RemovedRows rows={shownRemoved} onOpen={(w) => setOpenId(w.id)} readOnly={readOnly} />
         ) : shown.length ? (
           <RosterRows
             rows={shown}
@@ -328,14 +336,20 @@ export function RosterList({
           info={open ? statuses.get(open.id) : undefined}
           removed={openRemoved}
           onClose={() => setOpenId(null)}
-          onEdit={(w) => {
-            setOpenId(null)
-            onEdit(w)
-          }}
-          onRemove={(w) => {
-            setOpenId(null)
-            onRemove(w)
-          }}
+          onEdit={
+            onEdit &&
+            ((w) => {
+              setOpenId(null)
+              onEdit(w)
+            })
+          }
+          onRemove={
+            onRemove &&
+            ((w) => {
+              setOpenId(null)
+              onRemove(w)
+            })
+          }
         />
       )}
     </>
@@ -346,9 +360,12 @@ export function RosterList({
 function RemovedRows({
   rows,
   onOpen,
+  readOnly,
 }: {
   rows: RemovedWorker[]
   onOpen: (w: RemovedWorker) => void
+  /** a role that can't change the roster sees who was removed, but can't restore */
+  readOnly?: boolean
 }) {
   const t = useT()
   const state = usePrototype()
@@ -375,6 +392,7 @@ function RemovedRows({
               )}
             </span>
           </button>
+          {!readOnly && (
           <Button
             variant="outline"
             size="sm"
@@ -389,6 +407,7 @@ function RemovedRows({
             <HugeiconsIcon icon={Undo02Icon} strokeWidth={2} data-icon="inline-start" />
             {t("Restore", "Regresar")}
           </Button>
+          )}
         </li>
       ))}
     </ul>

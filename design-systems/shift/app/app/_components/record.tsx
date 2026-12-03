@@ -49,14 +49,21 @@ import { toast } from "@/components/ui/toast"
 import { formatDate, languageLabel, plural, todayISO } from "../_lib/data"
 import { useLang, useT } from "../_lib/i18n"
 import {
+  answeredLine,
   answerWord,
   downloadRecord,
+  isConcerning,
   topicName,
   type Checkin,
   type ConcernDetail,
+  type Reply,
   type Thread,
 } from "../_lib/ledger"
+import { recordExport } from "../_lib/statement"
 import { setState, type State } from "../_lib/store"
+
+/** who is writing a note: a team member (team.ts) */
+type Author = { id: string; name: string }
 
 // ---- one thread ---------------------------------------------------------------
 
@@ -172,12 +179,19 @@ export function ThreadView({
   )
 }
 
-/** What someone wrote, in English, or their first answer when they wrote nothing. */
+/** What someone wrote, in the interface language, or their answer when they wrote nothing. */
 const excerpt = (t: Thread, lang: "en" | "es") => {
   const written = [...t.messages]
     .reverse()
     .find((m) => m.from === "worker" && m.text.length > 3)
-  if (!written) return lang === "es" ? "Respondió 2, No." : "Answered 2 for No."
+  if (!written) {
+    const reply = [...t.messages].reverse().find((m) => m.from === "worker" && m.topic)
+    return reply?.topic
+      ? answeredLine(reply.topic, reply.text as Reply, lang)
+      : lang === "es"
+        ? "Sin respuesta."
+        : "No reply."
+  }
   return written.lang === lang ? written.text : (written.alt ?? written.text)
 }
 
@@ -322,7 +336,7 @@ export function ConcernQueue({
                     plural(c.threads.length, "persona", "personas")
                   )}
                   {c.namesManager
-                    ? t(" · routed to owner", " · enviada al dueño")
+                    ? t(" · routed past the manager", " · no fue al encargado")
                     : ""}
                 </span>
               </span>
@@ -348,10 +362,16 @@ export function ConcernQueue({
 export function ConcernAccordion({
   concerns,
   owner,
+  author,
+  readOnly,
   className,
 }: {
   concerns: ConcernDetail[]
   owner: string
+  /** the team member writing notes (team.ts); the owner when left out */
+  author?: Author
+  /** why this person can't mark concerns addressed; leave out when they can */
+  readOnly?: string
   className?: string
 }) {
   const t = useT()
@@ -388,7 +408,7 @@ export function ConcernAccordion({
                 plural(c.threads.length, "persona", "personas")
               )}
               {c.namesManager
-                ? t(" · routed to owner", " · enviada al dueño")
+                ? t(" · routed past the manager", " · no fue al encargado")
                 : ""}
             </span>
           </span>
@@ -411,7 +431,14 @@ export function ConcernAccordion({
         </button>
         <Collapsible open={expanded} id={bodyId}>
           <div className="pt-2 pb-8">
-            <ConcernPanel key={c.id} concern={c} owner={owner} header={false} />
+            <ConcernPanel
+              key={c.id}
+              concern={c}
+              owner={owner}
+              author={author}
+              readOnly={readOnly}
+              header={false}
+            />
           </div>
         </Collapsible>
       </li>
@@ -437,10 +464,14 @@ export function ConcernAccordion({
 export function ConcernPanel({
   concern,
   owner,
+  author,
+  readOnly,
   header = true,
 }: {
   concern: ConcernDetail
   owner: string
+  author?: Author
+  readOnly?: string
   /** false inside a row that already names the concern */
   header?: boolean
 }) {
@@ -475,15 +506,30 @@ export function ConcernPanel({
       </div>
 
       <div className="mt-8">
-        {isOpen ? (
-          <AddressForm key={concern.id} concern={concern} owner={owner} />
+        {isOpen && readOnly ? (
+          <p className="flex items-start gap-2 type-small text-muted-foreground">
+            <HugeiconsIcon
+              icon={InformationCircleIcon}
+              strokeWidth={1.75}
+              aria-hidden
+              className="mt-0.5 size-4 shrink-0"
+            />
+            <span>{readOnly}</span>
+          </p>
+        ) : isOpen ? (
+          <AddressForm
+            key={concern.id}
+            concern={concern}
+            owner={author?.name ?? owner}
+            by={author?.id}
+          />
         ) : (
           <>
             <p className="type-label">
               {t("Addressed", "Atendida el")}{" "}
               {formatDate(concern.addressedOn!, "short")}
               {concern.addressedAt ? `, ${concern.addressedAt}` : ""}{" "}
-              {t("by", "por")} {owner}
+              {t("by", "por")} {concern.addressedBy ?? owner}
             </p>
             <p className="mt-1 type-body text-muted-foreground">
               {concern.did}
@@ -530,12 +576,15 @@ export function answerSummary(c: Checkin) {
     label: topicName(a.topic),
     word: answerWord(a, c.answered),
     reply: c.answered ? a.reply : undefined,
+    concerning: c.answered && isConcerning(a),
   }))
 }
 
 /**
- * Three small marks, one per question: ink for yes, amber for no, hollow for no
- * answer. Hover or focus a mark for its question and answer.
+ * Three small marks, one per question: ink for an answer that is fine, amber
+ * for one that signals a problem (a no, a yes on safety or respect, or a 1 or 2
+ * out of 5), hollow for no answer. Hover or focus a mark for its question and
+ * answer.
  */
 export function AnswerMarks({ checkin }: { checkin: Checkin }) {
   const answered = checkin.answered
@@ -563,8 +612,8 @@ export function AnswerMarks({ checkin }: { checkin: Checkin }) {
                 aria-hidden
                 className={cn(
                   "block size-2.5 rounded-[2px]",
-                  a.reply === "1" && "bg-foreground",
-                  a.reply === "2" && "bg-warning",
+                  a.reply && !isConcerning(a) && "bg-foreground",
+                  a.reply && isConcerning(a) && "bg-warning",
                   !a.reply && "border border-foreground/40"
                 )}
               />
@@ -688,6 +737,12 @@ export function ExportButton({
       onClick={() => {
         try {
           const name = downloadRecord(state)
+          recordExport(
+            { key: "record", number: "record", location: "", kind: "range", from: todayISO(), to: todayISO() },
+            "csv",
+            state.profile.contactName,
+            t("Full record (CSV)", "Registro completo (CSV)")
+          )
           toast.add({
             type: "success",
             title: t("Record exported", "Registro exportado"),
@@ -730,9 +785,12 @@ const now = () =>
 export function AddressForm({
   concern,
   owner,
+  by,
 }: {
   concern: ConcernDetail
   owner: string
+  /** the team member id saved with the note */
+  by?: string
 }) {
   const t = useT()
   const [note, setNote] = useState(concern.next ?? "")
@@ -765,6 +823,7 @@ export function AddressForm({
           note: text.endsWith(".") ? text : `${text}.`,
           on: todayISO(),
           at: now(),
+          ...(by && { by }),
         },
       },
     }))

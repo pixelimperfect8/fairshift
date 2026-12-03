@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Link } from "../_lib/nav"
 import { useRouter } from "../_lib/nav"
 import { cn } from "cn"
@@ -21,6 +21,8 @@ import {
   PlusSignIcon,
   RefreshIcon,
   Store01Icon,
+  UserMultiple02Icon,
+  ViewIcon,
 } from "@hugeicons/core-free-icons"
 import {
   DropdownMenu,
@@ -35,6 +37,17 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { AddBusinessDialog } from "./add-business"
+import { ViewingAsBanner } from "./team-parts"
+import { accessFor } from "../_lib/access"
+import {
+  activeMembers,
+  displayName,
+  roleName,
+  samePerson,
+  setViewingAs,
+  teamOf,
+  viewer,
+} from "../_lib/team"
 import {
   businessList,
   resetOrg,
@@ -58,8 +71,25 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const { profile, profileSaved } = state
   const t = useT()
   const org = useOrg()
-  const businesses = businessList(org, state)
+  const access = accessFor(state)
+  // the rail lists only the businesses the person viewing belongs to
+  const me = viewer(teamOf(state))
+  const businesses = businessList(org, state).filter(
+    (b) =>
+      b.id === org.active ||
+      !org.saved[b.id] ||
+      activeMembers(teamOf(org.saved[b.id])).some((m) => samePerson(m, me))
+  )
   const [adding, setAdding] = useState(false)
+  const searchAllow = useMemo(
+    () => ({
+      person: (w: { name: string; location: string }) =>
+        access.seesWorker(w) && access.self?.name !== w.name,
+      concern: access.seesConcern,
+      checkin: access.seesCheckin,
+    }),
+    [access]
+  )
   // more than one business: a Slack-style rail of businesses down the left
   const multi = hydrated && businesses.length > 1
 
@@ -73,7 +103,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           businesses={businesses}
           active={org.active}
           state={state}
-          onAdd={() => setAdding(true)}
+          onAdd={access.canAddBusiness ? () => setAdding(true) : undefined}
         />
       )}
       {hydrated && (
@@ -88,7 +118,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             FairShift
           </Link>
           <div className="flex min-w-0 items-center gap-1 sm:gap-2">
-            {hydrated && state.live && <PeopleSearch state={state} />}
+            {hydrated && state.live && <PeopleSearch state={state} allow={searchAllow} />}
             {hydrated && profileSaved && (
               <BusinessMenu
                 name={profile.name}
@@ -145,6 +175,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
+      {hydrated && profileSaved && <ViewingAsBanner state={state} />}
       {/* nothing that depends on stored state paints until it has been read */}
       <div className={cn("flex-1", !hydrated && "invisible")}>{children}</div>
       <footer className="border-t">
@@ -528,10 +559,22 @@ function BusinessMenu({
 }) {
   const t = useT()
   const router = useRouter()
+  const access = accessFor(state)
+  const team = teamOf(state)
+  const me = viewer(team)
+  const people = activeMembers(team)
+  // a location manager only ever chooses among their own locations
+  const mine = access.locations ? locations.filter((l) => access.locations!.includes(l)) : locations
   const location = useLocationFilter()
-  const scope = location && locations.includes(location) ? location : ""
+  const scope = location && mine.includes(location) ? location : ""
   // the trigger always says what is on screen: the business and its scope
-  const scopeLabel = scope || t("All locations", "Todos los lugares")
+  const scopeLabel =
+    scope ||
+    (access.locations
+      ? mine.length === 1
+        ? mine[0]
+        : t("All your locations", "Todos tus lugares")
+      : t("All locations", "Todos los lugares"))
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -594,9 +637,9 @@ function BusinessMenu({
           >
             <DropdownMenuRadioItem value="all">
               <HugeiconsIcon icon={Store01Icon} strokeWidth={1.75} aria-hidden />
-              {t("All locations", "Todos los lugares")}
+              {access.locations ? t("All your locations", "Todos tus lugares") : t("All locations", "Todos los lugares")}
             </DropdownMenuRadioItem>
-            {locations.map((l) => (
+            {(mine.length > 1 || !access.locations ? mine : []).map((l) => (
               <DropdownMenuRadioItem key={l} value={l}>
                 <HugeiconsIcon icon={Location01Icon} strokeWidth={1.75} aria-hidden />
                 {l}
@@ -605,14 +648,52 @@ function BusinessMenu({
           </DropdownMenuRadioGroup>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => router.push("/app/setup/business")}>
-          <HugeiconsIcon icon={Store01Icon} strokeWidth={1.75} aria-hidden />
-          {t("Edit business profile", "Editar el perfil del negocio")}
+        {access.canEditProfile && (
+          <DropdownMenuItem onClick={() => router.push("/app/setup/business")}>
+            <HugeiconsIcon icon={Store01Icon} strokeWidth={1.75} aria-hidden />
+            {t("Edit business profile", "Editar el perfil del negocio")}
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem onClick={() => router.push("/app/team")}>
+          <HugeiconsIcon icon={UserMultiple02Icon} strokeWidth={1.75} aria-hidden />
+          {access.canManageTeam
+            ? t("Team and access", "Equipo y acceso")
+            : t("Your access and alerts", "Tu acceso y avisos")}
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={onAdd}>
-          <HugeiconsIcon icon={PlusSignIcon} strokeWidth={1.75} aria-hidden />
-          {t("Add a business", "Agregar un negocio")}
-        </DropdownMenuItem>
+        {access.canAddBusiness && (
+          <DropdownMenuItem onClick={onAdd}>
+            <HugeiconsIcon icon={PlusSignIcon} strokeWidth={1.75} aria-hidden />
+            {t("Add a business", "Agregar un negocio")}
+          </DropdownMenuItem>
+        )}
+        {people.length > 1 && (
+          // prototype only: see the dashboard as each person on the team sees it
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="flex items-center gap-1.5">
+                <HugeiconsIcon icon={ViewIcon} strokeWidth={1.75} aria-hidden className="size-3.5" />
+                {t("Prototype: viewing as", "Prototipo: viendo como")}
+              </DropdownMenuLabel>
+              <DropdownMenuRadioGroup
+                value={me.id}
+                onValueChange={(id) => {
+                  setViewingAs(id === team.primaryId ? undefined : String(id))
+                  setLocationFilter("")
+                }}
+              >
+                {people.map((m) => (
+                  <DropdownMenuRadioItem key={m.id} value={m.id}>
+                    <span className="flex flex-col">
+                      <span>{displayName(m)}</span>
+                      <span className="text-xs text-muted-foreground">{roleName(m.role)}</span>
+                    </span>
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuGroup>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -641,7 +722,8 @@ function BusinessRail({
   businesses: BusinessEntry[]
   active: string
   state: State
-  onAdd: () => void
+  /** left out for someone who can't add a business */
+  onAdd?: () => void
 }) {
   const t = useT()
   return (
@@ -691,6 +773,7 @@ function BusinessRail({
           </Tooltip>
         )
       })}
+      {onAdd && (
       <Tooltip>
         <TooltipTrigger
           render={
@@ -706,6 +789,7 @@ function BusinessRail({
         </TooltipTrigger>
         <TooltipContent side="right">{t("Add a business", "Agregar un negocio")}</TooltipContent>
       </Tooltip>
+      )}
     </nav>
   )
 }

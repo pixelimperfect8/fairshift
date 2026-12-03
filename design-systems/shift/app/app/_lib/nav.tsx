@@ -15,15 +15,18 @@ const screens = {
   "/app/setup/business": "business",
   "/app/setup/workers": "workers",
   "/app/setup/review": "review",
-  // what a worker sees: the consent page, the check-in page, the privacy notice
+  "/app/team": "team",
+  // accepting a team invitation (team.ts)
   "/app/join": "join",
+  // what a worker sees: opting in to texts, the check-in page, the privacy notice
+  "/app/optin": "optin",
   "/app/checkin": "checkin",
   "/app/privacy": "privacy",
 } as const
 
 export type Screen = (typeof screens)[keyof typeof screens]
 
-// a query (?w=…) rides along after the screen name: #join?w=…
+// a query (?w=…) rides along after the screen name: #optin?w=…
 const toHash = (href: string) => {
   const [path, query] = href.split("?")
   return `#${(screens as Record<string, Screen>)[path] ?? "home"}${query ? `?${query}` : ""}`

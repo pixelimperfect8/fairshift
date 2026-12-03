@@ -1,6 +1,7 @@
 // Fixed choices, formatting, validation and the sample business.
 // Lindero Verde Farms is made up. So are its people and their 555 numbers.
 import { locale, tr } from "./i18n"
+import { questionLine } from "./questions"
 import type { Location, Profile, Schedule, Worker } from "./store"
 
 // Labels are getters, so whoever reads them gets the current language.
@@ -454,14 +455,14 @@ export function sampleProfile(): Profile {
 export const sampleFileName = "lindero-verde-crew.csv"
 export const sampleCsv = `Full name,Cell,Idioma,Ranch,Crew lead,Email
 Rosa Delgado,(530) 555-0111,Español,North ranch,Mateo Ibarra,
-Mateo Ibarra,(530) 555-0112,Español,North ranch,Elena Marsh,mateo.ibarra@example.com
+Mateo Ibarra,(530) 555-0112,Español,North ranch,Elena Marsh,mateo@linderoverde.example
 Luz Carrillo,530-555-0113,Español,North ranch,Mateo Ibarra,
 Tomás Villanueva,,Español,North ranch,Mateo Ibarra,
 Ana Beltrán,(530) 555-0115,Español,North ranch,Mateo Ibarra,
 Jesús Montoya,(530) 555-0116,Español,North ranch,Mateo Ibarra,
 Dale Whitcomb,(530) 555-0117,English,North ranch,Mateo Ibarra,dale.w@example.com
 Carmen Zúñiga,(530) 555-0118,Español,Packing shed,June Okafor,
-June Okafor,(530) 555-0119,English,Packing shed,Elena Marsh,june.okafor@example.com
+June Okafor,(530) 555-0119,English,Packing shed,Elena Marsh,june@linderoverde.example
 Priya Raman,5305550120,English,Packing shed,June Okafor,priya.raman@example.com
 Héctor Salas,(530) 555-012,Español,Packing shed,June Okafor,
 Wes Hartley,(530) 555-0122,English,Packing shed,June Okafor,
@@ -472,16 +473,18 @@ Marisol Peña,(530) 555-0123,Español,Packing shed,June Okafor,
 
 /** `link` is the person's answer page for this payday (fsft.co/k/…), when known. */
 export function paydayText(lang: "en" | "es", firstName: string, business: string, link = "fsft.co/k/7Hq2") {
+  // the breaks question goes out every payday, so it is always Q1
+  const q1 = questionLine("breaks", 0)[lang]
   return lang === "en"
     ? [
-        `Hi ${firstName}, it's payday at ${business}. 3 quick questions, all optional, and your answers won't affect your pay.`,
-        "Q1: Did you get all your meal and rest breaks since your last payday? Reply 1 for Yes, 2 for No.",
+        `Hi ${firstName}, it's payday at ${business}. 3 quick questions, totally optional, and your answers won't affect your pay.`,
+        q1,
         `Or answer on your phone: ${link}`,
         "Reply STOP to opt out, HELP for help.",
       ]
     : [
-        `Hola ${firstName}, hoy es día de pago en ${business}. 3 preguntas rápidas, todas opcionales, y tus respuestas no afectan tu pago.`,
-        "P1: ¿Tomaste todos tus descansos y periodos de comida desde tu último día de pago? Responde 1 para Sí, 2 para No.",
+        `Hola ${firstName}, hoy es día de pago en ${business}. 3 preguntas rápidas, totalmente opcionales, y tus respuestas no afectan tu pago.`,
+        q1,
         `O responde en tu teléfono: ${link}`,
         "Responde STOP para dejar de recibir mensajes o HELP para ayuda.",
       ]

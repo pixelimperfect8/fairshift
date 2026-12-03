@@ -276,7 +276,7 @@ function PersonBody({
                   `Quitado de la lista${removedOn ? ` el ${formatDate(removedOn)}` : ""}. FairShift no le envía mensajes a ${first}, y sus check-ins anteriores se quedan en el registro.`
                 )}
               </p>
-              <Button
+              {onEdit && <Button
                 className="mt-4"
                 variant="outline"
                 onClick={() => {
@@ -287,10 +287,10 @@ function PersonBody({
               >
                 <HugeiconsIcon icon={Undo02Icon} strokeWidth={2} data-icon="inline-start" />
                 {t("Restore to the roster", "Regresar a la lista")}
-              </Button>
+              </Button>}
             </>
           ) : (
-            <StatusNote state={state} worker={w} info={info} t={t} allowance={allowance} onResend={resend} onFix={() => onEdit?.(w)} />
+            <StatusNote state={state} worker={w} info={info} t={t} allowance={allowance} onResend={onEdit && resend} onFix={onEdit && (() => onEdit(w))} />
           )}
         </section>
 
@@ -331,7 +331,7 @@ function PersonBody({
               <HugeiconsIcon icon={Mail01Icon} strokeWidth={2} data-icon="inline-start" />
               {t("Preview their texts and email", "Ver sus mensajes y correo")}
             </Button>
-            <Button variant="outline" nativeButton={false} render={<Link href={`/app/join?w=${w.id}`} />}>
+            <Button variant="outline" nativeButton={false} render={<Link href={`/app/optin?w=${w.id}`} />}>
               <HugeiconsIcon icon={Link01Icon} strokeWidth={2} data-icon="inline-start" />
               {t("Consent page", "Página de consentimiento")}
             </Button>
@@ -408,7 +408,7 @@ function PersonBody({
           </p>
         </Block>
 
-        {!removed && (
+        {!removed && onEdit && (
           <Block title={t("Try it", "Pruébalo")}>
             <PrototypeTip
               text={t(
@@ -460,8 +460,9 @@ function StatusNote({
   info: StatusInfo
   t: T
   allowance: ReturnType<typeof inviteAllowance>
-  onResend: () => void
-  onFix: () => void
+  /** absent for a role that can't change the roster: the note stays, the button goes */
+  onResend?: () => void
+  onFix?: () => void
 }) {
   const first = firstName(w.name)
   const since = info.since ? formatDate(info.since.on) : ""
@@ -496,10 +497,10 @@ function StatusNote({
             )}
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <Button variant="outline" disabled={!allowance.canSend} onClick={onResend}>
+            {onResend && <Button variant="outline" disabled={!allowance.canSend} onClick={onResend}>
               <HugeiconsIcon icon={SentIcon} strokeWidth={2} data-icon="inline-start" />
               {t("Send the invite again", "Reenviar la invitación")}
-            </Button>
+            </Button>}
             <span className="type-small text-muted-foreground">
               {allowance.left === 0
                 ? t(
@@ -555,10 +556,10 @@ function StatusNote({
               `El mensaje del ${since} no llegó: el operador dice que ${w.mobile} no puede recibir mensajes. Confirma el número con ${first}. Un número nuevo recibe una invitación nueva.`
             )}
           </p>
-          <Button className="mt-4" variant="outline" onClick={onFix}>
+          {onFix && <Button className="mt-4" variant="outline" onClick={onFix}>
             <HugeiconsIcon icon={PencilEdit02Icon} strokeWidth={2} data-icon="inline-start" />
             {t("Fix the number", "Corregir el número")}
-          </Button>
+          </Button>}
         </>
       )
   }

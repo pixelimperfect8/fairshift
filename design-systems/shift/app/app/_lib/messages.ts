@@ -7,7 +7,7 @@ import { firstName } from "./data"
 import {
   checkinLink,
   HELP_EMAIL,
-  joinLink,
+  optInLink,
   PRIVACY_LINK,
 } from "./consent"
 import type { Worker } from "./store"
@@ -33,8 +33,8 @@ export function inviteText(lang: MsgLang, w: Pick<Worker, "id" | "name">, busine
     ),
     pick(
       lang,
-      `Want in? Reply YES. Or read more first and choose: ${joinLink(w)}`,
-      `¿Quieres participar? Responde YES. O lee más primero y decide: ${joinLink(w)}`
+      `Want in? Reply YES. Or read more first and choose: ${optInLink(w)}`,
+      `¿Quieres participar? Responde YES. O lee más primero y decide: ${optInLink(w)}`
     ),
     pick(
       lang,
@@ -88,7 +88,7 @@ export function inviteEmail(lang: MsgLang, w: Pick<Worker, "id" | "name">, busin
       ],
     ] as [string, string][],
     button: pick(lang, "Read more and choose", "Leer más y decidir"),
-    link: joinLink(w),
+    link: optInLink(w),
     orText: pick(
       lang,
       "Or just reply YES to the text we sent you. If you do nothing, you won't get any texts.",

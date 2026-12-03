@@ -18,7 +18,7 @@ import {
   consentLog,
   consentState,
   CONSENT_WORDING,
-  joinLink,
+  optInLink,
 } from "../_lib/consent"
 import { firstName, languages } from "../_lib/data"
 import { useT } from "../_lib/i18n"
@@ -79,7 +79,7 @@ function ConsentFor({ state, worker }: { state: State; worker: Worker }) {
   )
   return (
     <WorkerFrame
-      address={joinLink(worker)}
+      address={optInLink(worker)}
       who={t(`What ${worker.name} sees from the invite`, `Lo que ve ${worker.name} desde la invitación`)}
       initialLang={msgLang(worker.language)}
       controls={

@@ -5,6 +5,8 @@
 import { useSyncExternalStore } from "react"
 import type { ConsentEvent, RemovedWorker } from "./consent"
 
+import type { Team } from "./team"
+
 export type Schedule = "weekly" | "biweekly" | "semimonthly" | "monthly" | "custom"
 
 export type Location = { id: string; name: string }
@@ -49,9 +51,31 @@ export type State = {
   consentLog?: ConsentEvent[]
   /** people taken off the roster: no more texts, their past check-ins stay on record */
   removed?: RemovedWorker[]
+  /** Statements and the record downloaded, oldest first; append-only (see _lib/statement.ts). */
+  exports?: ExportEntry[]
+  /**
+   * The people who can open the dashboard (_lib/team.ts). Older saved states
+   * have none: teamOf() makes the profile's contact the first owner.
+   */
+  team?: Team
 }
 
-export type AddressedNote = { note: string; on: string; at: string }
+/** `by` is the team member who wrote it; older notes have none (the main owner). */
+export type AddressedNote = { note: string; on: string; at: string; by?: string }
+
+export type ExportEntry = {
+  /** the statement's key: a payday (yyyy-mm-dd), "from..to" for a full record, or "record" */
+  statement: string
+  /** its statement number, as printed on it */
+  number: string
+  title: string
+  format: "pdf" | "csv"
+  /** the location it covered, or "" for all */
+  location: string
+  on: string
+  at: string
+  by: string
+}
 
 const KEY = "fairshift-onboarding-prototype-v1"
 

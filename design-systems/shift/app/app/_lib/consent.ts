@@ -96,7 +96,7 @@ export function linkToken(seed: string) {
   return out
 }
 /** The consent link in a person's invite. */
-export const joinLink = (w: Pick<Worker, "id">) => `fsft.co/j/${linkToken(`join-${w.id}`)}`
+export const optInLink = (w: Pick<Worker, "id">) => `fsft.co/o/${linkToken(`optin-${w.id}`)}`
 /** The check-in link in one payday text: one person, one payday. */
 export const checkinLink = (w: Pick<Worker, "id">, payday: string) =>
   `fsft.co/k/${linkToken(`k-${w.id}-${payday}`)}`
@@ -176,8 +176,13 @@ function samplePast(state: State, w: Worker): ConsentEvent[] {
       return [invite(goLive), ev("declined", addDaysISO(goLive, 1), evening, { how: "link", lang: w.language, wording: CONSENT_WORDING })]
     case "never":
       return [invite(goLive), ev("reminded", addDaysISO(goLive, 8), "9:00 AM", { how: "owner", by: owner, channels: w.email ? ["text", "email"] : ["text"] })]
+    // the crew lead (also on the team, team.ts) let the invite sit, and said yes after the last payday
     case "late":
-      return [invite(addDaysISO(p(0), -1), "10:00 AM"), yes(addDaysISO(p(0), 1), "8:40 AM", "link")]
+      return [
+        invite(goLive),
+        ev("reminded", addDaysISO(goLive, 8), "9:00 AM", { how: "owner", by: owner, channels: w.email ? ["text", "email"] : ["text"] }),
+        yes(addDaysISO(p(0), 1), "8:40 AM", "link"),
+      ]
     case "help":
       return [invite(goLive), yes(goLive, morning, "text"), ev("help", p(3), "4:20 PM", { how: "text" })]
     case "removed":
@@ -500,8 +505,8 @@ export function consentEntries(state: State): ConsentEntry[] {
       b.person = undefined
       b.title = tr(`Invites sent to ${n} people`, `Invitaciones enviadas a ${n} personas`)
       b.detail = tr(
-        `Check-ins were turned on. Each person got an invite with a link to the consent page, and gets check-ins only after saying yes. Sent to ${b.people!.join(", ")}.`,
-        `Se activaron los check-ins. Cada persona recibió una invitación con un enlace a la página de consentimiento, y recibe check-ins solo después de decir que sí. Enviadas a ${b.people!.join(", ")}.`
+        `Check-ins were turned on. Each person got an invite with a link to the consent page, and gets check-ins only after saying yes.`,
+        `Se activaron los check-ins. Cada persona recibió una invitación con un enlace a la página de consentimiento, y recibe check-ins solo después de decir que sí.`
       )
     }
   }

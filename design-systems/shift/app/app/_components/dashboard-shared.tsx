@@ -20,6 +20,7 @@ import { tr, useT } from "../_lib/i18n"
 import { HugeiconsIcon } from "@hugeicons/react"
 import {
   CheckmarkCircle02Icon,
+  File01Icon,
   InboxIcon,
   LeftToRightListBulletIcon,
   UserGroupIcon,
@@ -36,6 +37,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { newId, setState } from "../_lib/store"
 import { sampleRemoved } from "../_lib/consent"
+import { sampleTeam } from "../_lib/team"
 
 // ---- dates --------------------------------------------------------------------
 
@@ -81,6 +83,7 @@ export function loadSampleDashboard() {
     live: true,
     sampleAddressed: false,
     addressed: {},
+    team: sampleTeam(),
     // one person taken off the roster a few paydays back (his past is in consent.ts)
     removed: [{ ...sampleRemoved, id: newId(), removedOn: "", removedAt: "11:30 AM", removedBy: profile.contactName }],
   }))
@@ -89,7 +92,7 @@ export function loadSampleDashboard() {
 
 // ---- the views of the set-up dashboard ------------------------------------------
 
-export type DashView = "needs" | "records" | "roster"
+export type DashView = "needs" | "records" | "roster" | "statements"
 
 /**
  * "Needs you", "All records" and "Roster", as line tabs under the top band, so
@@ -142,7 +145,12 @@ export function DashTabs({
         style={{ top }}
       >
         <div className="fs-wrap flex items-center justify-between gap-4 pt-3">
-          <Tabs value={value} onValueChange={(v) => onChange(v as DashView)}>
+          {/* four tabs outgrow a phone: there they scroll sideways */}
+          <Tabs
+            value={value}
+            onValueChange={(v) => onChange(v as DashView)}
+            className="min-w-0 max-sm:overflow-x-auto max-sm:[scrollbar-width:none]"
+          >
             <TabsList
               variant="line"
               aria-label={t("Dashboard sections", "Secciones del panel")}
@@ -173,6 +181,10 @@ export function DashTabs({
                   </span>
                 </TabsTrigger>
               )}
+              <TabsTrigger value="statements" className={tabClass}>
+                <TabIcon icon={File01Icon} />
+                {t("Statements", "Informes")}
+              </TabsTrigger>
             </TabsList>
           </Tabs>
           {actions && (
@@ -227,11 +239,14 @@ export function AllClear({
   nextPayday,
   workers,
   onRecords,
+  where,
 }: {
   paydays: number
   nextPayday: string
   workers: number
   onRecords: () => void
+  /** for someone who sees only some locations: their names, so it doesn't claim the whole business is clear */
+  where?: string
 }) {
   const t = useT()
   return (
@@ -252,7 +267,10 @@ export function AllClear({
           {t("Nothing needs your attention.", "Nada necesita tu atención.")}
         </EmptyTitle>
         <EmptyDescription>
-          {t(
+          {where ? t(
+            `Nothing is open at ${where}. The next check-in goes out ${formatDate(nextPayday)} to ${workers} workers.`,
+            `No hay nada abierto en ${where}. El próximo check-in sale el ${formatDate(nextPayday)} a ${workers} trabajadores.`
+          ) : t(
             `Every concern from ${paydays} paydays is addressed. The next check-in goes out ${formatDate(nextPayday)} to ${workers} workers.`,
             `Cada inquietud de ${paydays} días de pago está atendida. El próximo check-in sale el ${formatDate(nextPayday)} a ${workers} trabajadores.`
           )}

@@ -1,8 +1,7 @@
 "use client"
 
-import { ConsentPage } from "../_components/consent-page"
+import { JoinPage } from "../_components/join-page"
 
-/** What a worker sees from the link in their invite. */
-export default function JoinPage() {
-  return <ConsentPage />
+export default function Page() {
+  return <JoinPage />
 }

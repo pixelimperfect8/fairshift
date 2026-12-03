@@ -12,6 +12,7 @@ import {
   ArrowRight01Icon,
   Calendar03Icon,
   CheckmarkCircle02Icon,
+  Download01Icon,
   Message01Icon,
   Route01Icon,
   Search01Icon,
@@ -75,11 +76,11 @@ import {
   usePaged,
 } from "./record"
 
-type Kind = "check-in" | "reply" | "raised" | "routed" | "addressed" | "consent"
+type Kind = "check-in" | "reply" | "raised" | "routed" | "addressed" | "exported" | "consent"
 type Filter = "all" | "check-ins" | "replies" | "concerns" | "notes" | "people"
 
 const kindsFor: Record<Filter, Kind[]> = {
-  all: ["check-in", "reply", "raised", "routed", "addressed", "consent"],
+  all: ["check-in", "reply", "raised", "routed", "addressed", "exported", "consent"],
   "check-ins": ["check-in"],
   replies: ["reply"],
   concerns: ["raised", "routed"],
@@ -129,11 +130,13 @@ export function buildEvents(state: State, t: ReturnType<typeof useT>) {
             ? t(`Concern raised: ${e.title}`, `Inquietud recibida: ${e.title}`)
             : e.kind === "routed"
               ? t(`Routed to ${concern?.sentTo}`, `Redirigida a ${concern?.sentTo}`)
-              : t(`Addressed: ${e.title}`, `Atendida: ${e.title}`),
+              : e.kind === "exported"
+                ? t(`Exported: ${e.title}`, `Exportado: ${e.title}`)
+                : t(`Addressed: ${e.title}`, `Atendida: ${e.title}`),
       who:
         e.kind === "check-in"
           ? "FairShift"
-          : e.kind === "addressed"
+          : e.kind === "addressed" || e.kind === "exported"
             ? e.by
             : e.kind === "consent"
               ? (e.person ?? e.by)
@@ -184,6 +187,7 @@ const KIND: Record<Kind, { icon: typeof SentIcon; tone: string }> = {
   raised: { icon: Alert02Icon, tone: "text-warning" },
   routed: { icon: Route01Icon, tone: "text-muted-foreground" },
   addressed: { icon: CheckmarkCircle02Icon, tone: "text-[#16a34a]" },
+  exported: { icon: Download01Icon, tone: "text-muted-foreground" },
   consent: { icon: UserCheck01Icon, tone: "text-muted-foreground" },
 }
 
@@ -195,6 +199,7 @@ function kindLabel(t: ReturnType<typeof useT>, k: Kind) {
     raised: t("Concern raised", "Inquietud recibida"),
     routed: t("Concern routed", "Inquietud redirigida"),
     addressed: t("Concern addressed", "Inquietud atendida"),
+    exported: t("Exported", "Exportado"),
     consent: t("Opt-in or opt-out", "Alta o baja"),
   }[k]
 }
@@ -379,14 +384,35 @@ function StickyHead(props: React.ComponentProps<"div">) {
 export function EventLog({
   state,
   className,
+  allow,
 }: {
   state: State
   className?: string
+  /**
+   * What the person viewing may see (see _lib/access.ts): events, and the
+   * people listed as not replying to a check-in. Leave out to show everything.
+   */
+  allow?: { event: (e: LogEvent) => boolean; person: (name: string, location: string) => boolean }
 }) {
   const t = useT()
   const { profile, workers } = state
   const { paydays } = buildLedger(state)
-  const events = useMemo(() => buildEvents(state, t), [state, t])
+  const events = useMemo(() => {
+    const all = buildEvents(state, t)
+    if (!allow) return all
+    const where = new Map(workers.map((w) => [w.name, w.location]))
+    return all
+      .filter(allow.event)
+      // consent entries follow the same rule as people: their locations, never themselves
+      .filter((e) => e.kind !== "consent" || !e.entry?.person || allow.person(e.entry.person, e.where ?? where.get(e.entry.person) ?? ""))
+      .map((e) =>
+        e.quiet
+          ? { ...e, quiet: e.quiet.filter((n) => allow.person(n, where.get(n) ?? "")) }
+          : e.kind === "consent" && e.entry?.people
+            ? { ...e, entry: { ...e.entry, people: e.entry.people.filter((n) => allow.person(n, where.get(n) ?? "")) } }
+            : e
+      )
+  }, [state, t, allow, workers])
   // the next check-in goes only to people who said yes (worker-status.ts)
   const statuses = useWorkerStatuses(state)
   const receiving = workers.filter((w) =>
@@ -403,7 +429,7 @@ export function EventLog({
   const q = query.trim().toLowerCase()
   const rows = events.filter(
     (e) =>
-      (!location || e.kind === "check-in" || e.where === location) &&
+      (!location || e.kind === "check-in" || (e.kind === "exported" && !e.where) || e.where === location) &&
       kindsFor[filter].includes(e.kind) &&
       (!payday ||
         (e.kind === "addressed"
@@ -823,7 +849,7 @@ function EventSheet({
                 </Field>
               )}
               <Field label={t("Recorded by", "Registrada por")}>
-                {e.kind === "addressed"
+                {e.kind === "addressed" || e.kind === "exported"
                   ? e.who
                   : e.kind === "consent" && e.entry?.consent?.how === "owner"
                     ? e.entry.by
@@ -879,6 +905,10 @@ function EventSheet({
                     )}
                   </p>
                 </Block>
+              )}
+
+              {e.kind === "exported" && e.entry && (
+                <p className="type-small text-muted-foreground">{e.entry.detail}</p>
               )}
 
               {e.kind === "consent" && e.entry && (
