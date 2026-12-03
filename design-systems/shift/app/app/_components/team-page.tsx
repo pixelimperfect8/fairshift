@@ -461,16 +461,14 @@ function MemberRow({
   const alerts = !invited && notifyLine(m, state.profile.locations)
 
   return (
-    <li className="flex items-start gap-4 border-t px-5 py-4 first:border-t-0">
+    <li className="flex items-center gap-4 border-t px-5 py-3.5 first:border-t-0">
       <Initials name={displayName(m)} className={cn(invited && "border border-dashed border-foreground/25 bg-transparent")} />
       <div className="min-w-0 flex-1">
-        <p className="flex flex-wrap items-center gap-2">
-          <span className="type-label">{displayName(m)}</span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="type-label mr-0.5">{displayName(m)}</span>
           {you && <Chip tone="you">{t("You", "Tú")}</Chip>}
           {m.id === team.primaryId && <Chip>{t("Main contact", "Contacto principal")}</Chip>}
-        </p>
-        {contact && <p className="mt-0.5 truncate type-small text-muted-foreground">{contact}</p>}
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          {/* role, places and alerts share the name's line, so each person is two lines */}
           <Chip tone="role">{roleName(m.role)}</Chip>
           {places && (places.length ? places.map((l) => <Chip key={l.id}>{l.name}</Chip>) : <Chip tone="warning">{t("No locations", "Sin lugares")}</Chip>)}
           {invited && (
@@ -515,6 +513,7 @@ function MemberRow({
             </Tooltip>
           )}
         </div>
+        {contact && <p className="mt-0.5 truncate type-small text-muted-foreground">{contact}</p>}
         {invited && expired && (
           <div className="mt-3 flex flex-wrap gap-2">
             <Button
