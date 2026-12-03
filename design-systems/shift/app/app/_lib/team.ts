@@ -87,6 +87,11 @@ export type Notify = {
   email: boolean
   /** "all" of the locations they can see, or chosen location ids */
   where: "all" | string[]
+  /**
+   * reminders while a concern they were alerted to stays open, on the same
+   * channels (alerts.ts). Left out means on, for older saved states.
+   */
+  reminders?: boolean
   /** an email after each payday: how many answered and what is open, no names */
   summary: boolean
 }

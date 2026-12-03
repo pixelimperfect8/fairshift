@@ -446,6 +446,8 @@ function StatementDocument({ st, hash }: { st: Statement; hash: string }) {
       "no-reply": t("No reply", "Sin respuesta"),
       raised: t("Concern", "Inquietud"),
       routed: t("Routed", "Redirigida"),
+      alert: t("Urgent alert", "Aviso urgente"),
+      reminder: t("Reminder", "Recordatorio"),
       addressed: t("Addressed", "Atendida"),
       exported: t("Exported", "Exportado"),
     })[k] ?? k

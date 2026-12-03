@@ -1,7 +1,7 @@
 // Sample history for the set-up dashboard: the paydays that have gone by, how
 // many people answered each one, and the concerns raised along the way. All of
 // it is worked out from the roster and the schedule, so the numbers agree.
-import { addDaysISO, previousPaydayISO, todayISO } from "./data"
+import { addDaysISO, previousPaydayISO, todayISO, toISO } from "./data"
 import type { State } from "./store"
 
 export type PaydayResult = {
@@ -22,6 +22,27 @@ export type Concern = {
   addressedOn: string | null
   did: string
   next?: string
+  /**
+   * The reply came in after payday (people can answer until the next
+   * check-in): the date and time it arrived. Without it, a concern counts as
+   * raised at 6:00 PM on its payday.
+   */
+  late?: { on: string; at: string }
+}
+
+/**
+ * A reply that came in a few hours ago, to the check-in on `payday`, so the
+ * sample always has one concern under a day old. Nothing when that would fall
+ * before the payday's own replies were in.
+ */
+function lateReply(payday: string): Concern["late"] {
+  const d = new Date(Date.now() - 3 * 60 * 60 * 1000)
+  d.setMinutes(d.getMinutes() - (d.getMinutes() % 5), 0, 0)
+  const on = toISO(d)
+  const h = d.getHours()
+  const at = `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`
+  if (on < payday || (on === payday && h < 19)) return undefined
+  return { on, at }
 }
 
 const PAYDAYS = 6
@@ -114,6 +135,18 @@ export function buildHistory(state: State): { paydays: PaydayResult[]; concerns:
       raised: at(5),
       addressedOn: after(at(5), 4),
       did: "Break times posted at the wash station and confirmed with the crew lead.",
+    },
+    {
+      // a late reply to the latest check-in: the sample's newest concern, and
+      // urgent (alerts.ts). Added last so the others keep who raised them.
+      id: "forklift",
+      what: "Forklift brakes slipping",
+      where: second,
+      raised: at(0),
+      late: lateReply(at(0)),
+      addressedOn: addressed.forklift?.on ?? null,
+      did: "Forklift tagged out until the brakes were repaired.",
+      next: "Tag the forklift out of use today and keep it out until the brakes are repaired. Tell the shed crew which equipment to use instead.",
     },
   ]
 

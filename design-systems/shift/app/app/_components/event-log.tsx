@@ -8,8 +8,10 @@ import { useEffect, useMemo, useState } from "react"
 import { cn } from "cn"
 import { HugeiconsIcon } from "@hugeicons/react"
 import {
+  AlarmClockIcon,
   Alert02Icon,
   ArrowRight01Icon,
+  Notification01Icon,
   Calendar03Icon,
   CheckmarkCircle02Icon,
   Download01Icon,
@@ -71,15 +73,17 @@ import {
   ThreadView,
   usePaged,
 } from "./record"
+import { SentPreviewLink } from "./concern-messages"
 
-type Kind = "check-in" | "reply" | "raised" | "routed" | "addressed" | "exported"
-type Filter = "all" | "check-ins" | "replies" | "concerns" | "notes"
+type Kind = "check-in" | "reply" | "raised" | "routed" | "alert" | "reminder" | "addressed" | "exported"
+type Filter = "all" | "check-ins" | "replies" | "concerns" | "messages" | "notes"
 
 const kindsFor: Record<Filter, Kind[]> = {
-  all: ["check-in", "reply", "raised", "routed", "addressed", "exported"],
+  all: ["check-in", "reply", "raised", "routed", "alert", "reminder", "addressed", "exported"],
   "check-ins": ["check-in"],
   replies: ["reply"],
-  concerns: ["raised", "routed"],
+  concerns: ["raised", "routed", "alert"],
+  messages: ["alert", "reminder"],
   notes: ["addressed"],
 }
 
@@ -127,10 +131,16 @@ export function buildEvents(state: State, t: ReturnType<typeof useT>) {
               ? t(`Routed to ${concern?.sentTo}`, `Redirigida a ${concern?.sentTo}`)
               : e.kind === "exported"
                 ? t(`Exported: ${e.title}`, `Exportado: ${e.title}`)
-                : t(`Addressed: ${e.title}`, `Atendida: ${e.title}`),
+                : e.kind === "alert"
+                  ? t(`Urgent alert sent: ${e.title}`, `Aviso urgente enviado: ${e.title}`)
+                  : e.kind === "reminder"
+                    ? t(`Reminder sent: ${e.title}`, `Recordatorio enviado: ${e.title}`)
+                    : t(`Addressed: ${e.title}`, `Atendida: ${e.title}`),
       who:
         e.kind === "check-in"
           ? "FairShift"
+          : e.kind === "alert" || e.kind === "reminder"
+            ? t(`To ${e.to ?? ""}`, `A ${e.to ?? ""}`)
           : e.kind === "addressed" || e.kind === "exported"
             ? e.by
             : (concern?.threads.map((th) => th.worker.name).join(", ") ?? ""),
@@ -179,6 +189,8 @@ const KIND: Record<Kind, { icon: typeof SentIcon; tone: string }> = {
   reply: { icon: Message01Icon, tone: "text-muted-foreground" },
   raised: { icon: Alert02Icon, tone: "text-warning" },
   routed: { icon: Route01Icon, tone: "text-muted-foreground" },
+  alert: { icon: Notification01Icon, tone: "text-destructive" },
+  reminder: { icon: AlarmClockIcon, tone: "text-muted-foreground" },
   addressed: { icon: CheckmarkCircle02Icon, tone: "text-[#16a34a]" },
   exported: { icon: Download01Icon, tone: "text-muted-foreground" },
 }
@@ -190,6 +202,8 @@ function kindLabel(t: ReturnType<typeof useT>, k: Kind) {
     reply: t("Reply received", "Respuesta recibida"),
     raised: t("Concern raised", "Inquietud recibida"),
     routed: t("Concern routed", "Inquietud redirigida"),
+    alert: t("Urgent alert sent", "Aviso urgente enviado"),
+    reminder: t("Reminder sent", "Recordatorio enviado"),
     addressed: t("Concern addressed", "Inquietud atendida"),
     exported: t("Exported", "Exportado"),
   }[k]
@@ -467,6 +481,7 @@ export function EventLog({
             { value: "check-ins", label: t("Check-ins sent", "Check-ins enviados") },
             { value: "replies", label: t("Replies", "Respuestas") },
             { value: "concerns", label: t("Concerns", "Inquietudes") },
+            { value: "messages", label: t("Alerts and reminders", "Avisos y recordatorios") },
             { value: "notes", label: t("Addressed notes", "Notas de atención") },
           ]}
         />
@@ -879,6 +894,13 @@ function EventSheet({
 
               {e.kind === "exported" && e.entry && (
                 <p className="type-small text-muted-foreground">{e.entry.detail}</p>
+              )}
+
+              {(e.kind === "alert" || e.kind === "reminder") && e.entry && (
+                <Block title={t("What was sent", "Qué se envió")}>
+                  <p className="type-body">{e.entry.detail}</p>
+                  {e.concern && <SentPreviewLink concern={e.concern} entry={e.entry} />}
+                </Block>
               )}
 
               {e.kind === "check-in" && e.entry && (
