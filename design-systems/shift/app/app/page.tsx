@@ -15,6 +15,7 @@ import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
 
+import { AdminConsole } from "./_components/admin-console"
 import { CheckinPage } from "./_components/checkin-page"
 import { ConsentPage } from "./_components/consent-page"
 import { DashboardB } from "./_components/dashboard-b"
@@ -49,6 +50,7 @@ export default function DashboardPage() {
   if (SINGLE && screen === "optin") return <ConsentPage />
   if (SINGLE && screen === "checkin") return <CheckinPage />
   if (SINGLE && screen === "privacy") return <PrivacyPage />
+  if (SINGLE && screen === "admin") return <AdminConsole />
   return state.live ? <DashboardB state={state} /> : <FirstVisit state={state} />
 }
 

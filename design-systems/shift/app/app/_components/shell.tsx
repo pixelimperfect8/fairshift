@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import { Link } from "../_lib/nav"
+import { usePathname } from "next/navigation"
+import { Link, SINGLE, useScreen } from "../_lib/nav"
 import { useRouter } from "../_lib/nav"
 import { cn } from "cn"
 import { useTheme } from "next-themes"
@@ -65,6 +66,14 @@ import {
 } from "../_lib/store"
 
 export function Shell({ children }: { children: React.ReactNode }) {
+  // the staff console (/app/admin) brings its own header: it is not a customer view
+  const path = usePathname()
+  const screen = useScreen()
+  const admin = SINGLE ? screen === "admin" : path?.startsWith("/app/admin")
+  return admin ? <>{children}</> : <OwnerShell>{children}</OwnerShell>
+}
+
+function OwnerShell({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const hydrated = useHydrated()
   const state = usePrototype()
@@ -186,6 +195,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
           )}{" "}
           <Link href="/app/privacy?for=owner" className="text-foreground underline-offset-4 hover:underline">
             {t("Privacy notice", "Aviso de privacidad")}
+          </Link>
+          {/* prototype only: the internal console for FairShift's own team */}
+          <span aria-hidden> · </span>
+          <Link href="/app/admin" className="text-foreground underline-offset-4 hover:underline">
+            {t("FairShift staff console (prototype)", "Consola del personal de FairShift (prototipo)")}
           </Link>
         </p>
       </footer>
@@ -424,7 +438,7 @@ export function StepActions({
  * header. It changes every screen, the dates and the record; what a worker
  * wrote always stays as they sent it, with the translation underneath.
  */
-function LanguageSwitch() {
+export function LanguageSwitch() {
   const lang = useLang()
   const options = [
     { value: "en", label: "EN", name: "English" },
@@ -469,7 +483,7 @@ function LanguageSwitch() {
  * The theme is only known in the browser, so until then a same-size space holds
  * its place and the header doesn't shift. (The "d" key toggles it too.)
  */
-function DarkModeToggle() {
+export function DarkModeToggle() {
   const t = useT()
   const { resolvedTheme, setTheme } = useTheme()
   const mounted = useHydrated()
