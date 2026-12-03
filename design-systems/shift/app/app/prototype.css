@@ -20,6 +20,8 @@
   --primary: #2340ff;
   --primary-active: #1730d1;
   --border: rgb(10 10 10 / 0.09);
+  /* status: addressed (and active, closed) is a modern lime, open amber, urgent red */
+  --success: #4d7c0f;
   /* raised surfaces: a shadow tinted from the warm paper, never grey */
   --shadow-soft: 0 1px 2px rgb(120 86 56 / 0.06), 0 12px 32px -12px rgb(120 86 56 / 0.18);
 
@@ -287,7 +289,7 @@ html.dark .fs-app {
   --accent-foreground: #ececf1;
   --accent-text: #9ba7ff;
   --destructive: #ff6b5f;
-  --success: #3fd398;
+  --success: #a3e635;
   --warning: #f0b44c;
   --border: #ffffff14;
   --input: #ffffff1f;

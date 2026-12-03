@@ -14,9 +14,11 @@ import { cn } from "cn"
 import { HugeiconsIcon } from "@hugeicons/react"
 import {
   AlarmClockIcon,
+  ArrowDown01Icon,
   Clock01Icon,
   Mail01Icon,
   Notification01Icon,
+  UserMultiple02Icon,
 } from "@hugeicons/core-free-icons"
 
 import { Badge } from "@/components/ui/badge"
@@ -31,7 +33,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
 import {
@@ -42,7 +45,6 @@ import {
   QUIET,
   recipientsLine,
   reminderRecipients,
-  scheduleLine,
   STEP_COUNT_SHOWN,
   stepName,
   toStamp,
@@ -56,6 +58,8 @@ import {
   type Urgency,
 } from "../_lib/alerts"
 import { formatDate } from "../_lib/data"
+import { joinNames } from "../_lib/team"
+import { Collapsible } from "./record"
 import { buildHistory } from "../_lib/history"
 import { useLang, useT, type Lang } from "../_lib/i18n"
 import { buildRecordData, concernWhatIn, type ConcernDetail, type Entry } from "../_lib/ledger"
@@ -77,9 +81,13 @@ export function UrgentBadge({ concern, className }: { concern: ConcernDetail; cl
   const u = urgencyOf(concern)
   if (!u) return null
   return (
-    <Badge variant="destructive" className={className} title={urgentWhy(u)}>
-      {urgentLabel(u.kind)}
-    </Badge>
+    // why it is urgent is the tooltip, a design-system one rather than a title
+    <Tooltip>
+      <TooltipTrigger render={<Badge variant="destructive" className={className} />}>
+        {urgentLabel(u.kind)}
+      </TooltipTrigger>
+      <TooltipContent className="max-w-72">{urgentWhy(u)}</TooltipContent>
+    </Tooltip>
   )
 }
 
@@ -102,34 +110,65 @@ const short = (iso: string) => formatDate(iso, "short")
  * On an open concern: how long it has been open, the urgent alert if one went
  * out, the reminders sent and the next, and a preview of the next.
  */
-export function ConcernClock({ concern }: { concern: ConcernDetail }) {
+export function ConcernClock({
+  concern,
+  age = true,
+}: {
+  concern: ConcernDetail
+  /** left out where the concern's row already says how long it has been open */
+  age?: boolean
+}) {
   const state = usePrototype()
   const t = useT()
   const [open, setOpen] = useState(false)
   const m = concernMessages(state, concern)
   const subject = subjectOf(state, concern)
   const items = concernItems(state, concern, t)
+  // one line: the age and the next reminder stay visible; the alert's
+  // recipients and the reminders already sent are tooltips on their marks
+  const sent = m.reminders.map((r) => stepName(r.step))
   return (
     <div className="grid gap-2">
-      {m.alert && m.urgent && (
-        <p className="flex items-start gap-2 type-small text-muted-foreground">
-          <HugeiconsIcon icon={Notification01Icon} strokeWidth={1.75} aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
-          <span>
-            {t(
-              `Urgent alert sent ${short(m.alert.at.on)}, ${m.alert.at.at}, to ${recipientsLine(m.alert.to)}. ${urgentWhy(m.urgent)}.`,
-              `Aviso urgente enviado el ${short(m.alert.at.on)}, ${m.alert.at.at}, a ${recipientsLine(m.alert.to)}. ${urgentWhy(m.urgent)}.`
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 type-small text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5">
+            <ClockTip
+              icon={Clock01Icon}
+              label={
+                sent.length
+                  ? t(`Reminder sent at ${joinNames(sent)}.`, `${sent.length === 1 ? "Recordatorio enviado" : "Recordatorios enviados"}: ${joinNames(sent)}.`)
+                  : t("No reminder sent yet.", "Aún no se envía ningún recordatorio.")
+              }
+            />
+            {age && <span className="text-foreground">{ageLine(m.hours)}</span>}
+            {m.next ? (
+              <span>
+                {age
+                  ? t(`· next reminder ${short(m.next.at.on)}`, `· próximo recordatorio el ${short(m.next.at.on)}`)
+                  : t(`Next reminder ${short(m.next.at.on)}`, `Próximo recordatorio el ${short(m.next.at.on)}`)}
+              </span>
+            ) : (
+              !age && <span>{t("Reminders", "Recordatorios")}</span>
             )}
           </span>
+          {m.alert && m.urgent && (
+            <span className="inline-flex items-center gap-1.5">
+              <ClockTip
+                icon={Notification01Icon}
+                tone="urgent"
+                label={t(
+                  `Sent to ${recipientsLine(m.alert.to)}. ${urgentWhy(m.urgent)}.`,
+                  `Enviado a ${recipientsLine(m.alert.to)}. ${urgentWhy(m.urgent)}.`
+                )}
+              />
+              {t(
+                `Urgent alert sent ${short(m.alert.at.on)}, ${m.alert.at.at}`,
+                `Aviso urgente enviado el ${short(m.alert.at.on)}, ${m.alert.at.at}`
+              )}
+            </span>
+          )}
         </p>
-      )}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <p className="flex items-start gap-2 type-small text-muted-foreground">
-          <HugeiconsIcon icon={Clock01Icon} strokeWidth={1.75} aria-hidden className="mt-0.5 size-4 shrink-0" />
-          <span>
-            <span className="text-foreground">{ageLine(m.hours)}.</span> {scheduleLine(m, short)}
-          </span>
-        </p>
-        <Button variant="outline" size="sm" className="shrink-0 self-start" onClick={() => setOpen(true)}>
+        <Button variant="outline" size="sm" className="shrink-0 self-start sm:self-center" onClick={() => setOpen(true)}>
           {t("Preview reminder", "Ver recordatorio")}
         </Button>
       </div>
@@ -145,6 +184,29 @@ export function ConcernClock({ concern }: { concern: ConcernDetail }) {
         }}
       />
     </div>
+  )
+}
+
+/** A mark whose tooltip holds the secondary detail of a concern's clock. */
+function ClockTip({ icon, label, tone }: { icon: typeof Clock01Icon; label: string; tone?: "urgent" }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <button
+            type="button"
+            aria-label={label}
+            className={cn(
+              "-m-1 grid size-6 shrink-0 place-items-center rounded-md transition-colors hover:text-foreground",
+              tone === "urgent" && "text-destructive hover:text-destructive"
+            )}
+          />
+        }
+      >
+        <HugeiconsIcon icon={icon} strokeWidth={1.75} aria-hidden className="size-4" />
+      </TooltipTrigger>
+      <TooltipContent className="max-w-72">{label}</TooltipContent>
+    </Tooltip>
   )
 }
 
@@ -303,18 +365,20 @@ export function MessagePreviewDialog({
         </DialogHeader>
 
         {items.length > 1 && (
-          <NativeSelect
-            className="w-full"
-            aria-label={t("Which message", "Qué mensaje")}
-            value={item.key}
-            onChange={(e) => setKey(e.target.value)}
-          >
-            {items.map((i) => (
-              <NativeSelectOption key={i.key} value={i.key}>
-                {i.label}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+          <Select value={item.key} onValueChange={(v) => v && setKey(String(v))}>
+            <SelectTrigger className="w-full" aria-label={t("Which message", "Qué mensaje")}>
+              <span data-slot="select-value" className="flex flex-1 truncate text-left">
+                {item.label}
+              </span>
+            </SelectTrigger>
+            <SelectContent>
+              {items.map((i) => (
+                <SelectItem key={i.key} value={i.key}>
+                  {i.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -515,6 +579,7 @@ export function MessagesWeSend({ state }: { state: State }) {
   const t = useT()
   useLang()
   const [opened, setOpened] = useState<string | null>(null)
+  const [rulesOpen, setRulesOpen] = useState(false)
   const concerns = buildRecordData(state).concerns
   // the sample previews use a real concern where there is one
   const urgentOne =
@@ -591,15 +656,47 @@ export function MessagesWeSend({ state }: { state: State }) {
         </h2>
         <p className="mt-1 max-w-[44rem] type-small text-muted-foreground">
           {t(
-            `What FairShift sends your team about concerns, by text and email, in each person’s language. Reminders stop the moment a concern is marked addressed, and wait for ${QUIET.to} AM if they fall at night. Texts never include what anyone wrote.`,
-            `Lo que FairShift le envía a tu equipo sobre las inquietudes, por texto y correo, en el idioma de cada quien. Los recordatorios se detienen en cuanto se marca una inquietud como atendida, y esperan a las ${QUIET.to} AM si caen de noche. Los textos nunca incluyen lo que alguien escribió.`
-          )}
+            "What FairShift sends your team about concerns, in each person’s language. Texts never include what anyone wrote.",
+            "Lo que FairShift le envía a tu equipo sobre las inquietudes, en el idioma de cada quien. Los textos nunca incluyen lo que alguien escribió."
+          )}{" "}
+          <Tooltip>
+            <TooltipTrigger
+              render={<button type="button" className="inline text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground" />}
+            >
+              {t("When reminders stop", "Cuándo paran los recordatorios")}
+            </TooltipTrigger>
+            <TooltipContent className="max-w-72">
+              {t(
+                `Reminders stop the moment a concern is marked addressed, and wait for ${QUIET.to} AM if they fall at night.`,
+                `Los recordatorios se detienen en cuanto se marca una inquietud como atendida, y esperan a las ${QUIET.to} AM si caen de noche.`
+              )}
+            </TooltipContent>
+          </Tooltip>
         </p>
       </div>
 
-      <div className="rounded-lg bg-[var(--paper-2)] p-5">
-        <p className="type-label">{t("Which concerns are urgent", "Qué inquietudes son urgentes")}</p>
-        <ul className="mt-3 grid gap-2 type-small text-muted-foreground">
+      {/* reference, so it starts closed: a chevron opens the rules in place */}
+      <div className="rounded-lg bg-[var(--paper-2)] px-5">
+        <button
+          type="button"
+          aria-expanded={rulesOpen}
+          aria-controls="urgent-rules"
+          onClick={() => setRulesOpen((o) => !o)}
+          className="flex min-h-12 w-full items-center justify-between gap-4 py-3 text-left type-label"
+        >
+          {t("Which concerns are urgent", "Qué inquietudes son urgentes")}
+          <HugeiconsIcon
+            icon={ArrowDown01Icon}
+            strokeWidth={2}
+            aria-hidden
+            className={cn(
+              "size-5 shrink-0 text-muted-foreground transition-transform duration-[350ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
+              rulesOpen && "rotate-180"
+            )}
+          />
+        </button>
+        <Collapsible open={rulesOpen} id="urgent-rules">
+        <ul className="grid gap-2 pb-5 type-small text-muted-foreground">
           {URGENT_RULES.map((r, i) => (
             <li key={i} className="flex flex-col items-start gap-1 sm:flex-row sm:gap-3">
               <Badge variant="destructive" className="sm:mt-0.5 sm:w-36 sm:justify-start">
@@ -612,6 +709,7 @@ export function MessagesWeSend({ state }: { state: State }) {
             </li>
           ))}
         </ul>
+        </Collapsible>
       </div>
 
       <ul className="overflow-hidden rounded-xl bg-white shadow-[var(--shadow-soft)]">
@@ -623,8 +721,24 @@ export function MessagesWeSend({ state }: { state: State }) {
               </span>
               <span className="min-w-0">
                 <span className="block type-label">{r.title}</span>
-                <span className="block type-small text-muted-foreground">{r.when}</span>
-                <span className="block type-small text-muted-foreground">{r.who}</span>
+                {/* when it goes out stays visible; who gets it is the tooltip on the people mark */}
+                <span className="flex items-start gap-1.5 type-small text-muted-foreground">
+                  <span>{r.when}</span>
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <button
+                          type="button"
+                          aria-label={t(`Who gets it: ${r.who}`, `Quién lo recibe: ${r.who}`)}
+                          className="-my-0.5 grid size-6 shrink-0 place-items-center rounded-md transition-colors hover:text-foreground"
+                        />
+                      }
+                    >
+                      <HugeiconsIcon icon={UserMultiple02Icon} strokeWidth={1.75} aria-hidden className="size-3.5" />
+                    </TooltipTrigger>
+                    <TooltipContent className="max-w-72">{r.who}</TooltipContent>
+                  </Tooltip>
+                </span>
               </span>
             </span>
             <Button variant="outline" size="sm" className="shrink-0 self-start sm:self-center" onClick={() => setOpened(r.key)}>

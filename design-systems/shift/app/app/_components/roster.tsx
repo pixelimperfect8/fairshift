@@ -253,13 +253,14 @@ export function RosterList({
                 onClick={() => setFilter(f.value)}
                 className={cn(
                   "inline-flex h-8 items-center gap-1.5 rounded-lg px-3 type-small transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+                  // the chosen filter is blue, like a selected tab, never black
                   on
-                    ? "bg-foreground text-background"
+                    ? "bg-primary/10 text-primary"
                     : "bg-foreground/[0.06] text-foreground hover:bg-foreground/[0.1]"
                 )}
               >
                 {f.label}
-                <span className={cn("tabular-nums", on ? "opacity-70" : "text-muted-foreground")}>
+                <span className={cn("tabular-nums", on ? "text-primary/70" : "text-muted-foreground")}>
                   {f.n}
                 </span>
               </button>

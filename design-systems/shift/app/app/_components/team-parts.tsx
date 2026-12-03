@@ -10,9 +10,11 @@ import { HugeiconsIcon } from "@hugeicons/react"
 import {
   InformationCircleIcon,
   Mail01Icon,
+  Notification01Icon,
   Route01Icon,
   SmartPhone01Icon,
   UserAdd01Icon,
+  UserIcon,
   ViewIcon,
 } from "@hugeicons/core-free-icons"
 
@@ -62,6 +64,7 @@ import {
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { toast } from "@/components/ui/toast"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 
 import { accessFor } from "../_lib/access"
 import { formatPhone, isPhone, phoneDigits, todayISO } from "../_lib/data"
@@ -102,6 +105,7 @@ import {
   type Role,
 } from "../_lib/team"
 import { PrototypeMark } from "./prototype-hint"
+import { TabIcon, tabClass } from "./dashboard-shared"
 
 // ---- small pieces -------------------------------------------------------------------
 
@@ -869,6 +873,8 @@ function AccessForm({
   )
   const [notify, setNotifyDraft] = useState<Notify>(member.notify)
   const [tried, setTried] = useState(false)
+  // two tabs rather than one long sheet: who they are on the team, and what they hear
+  const [tab, setTab] = useState<"role" | "alerts">("role")
   const worker = linkedWorker(state.workers, member)
   const blockRemove = removeBlock(team, me, member)
   const locError =
@@ -877,7 +883,10 @@ function AccessForm({
   const save = (e: React.FormEvent) => {
     e.preventDefault()
     setTried(true)
-    if (locError) return
+    if (locError) {
+      setTab("role")
+      return
+    }
     if (manage) changeAccess(member.id, { role, locationIds, notify })
     else setNotify(member.id, notify)
     toast.add({
@@ -906,73 +915,94 @@ function AccessForm({
           </div>
         </div>
       </SheetHeader>
+      <div className="sticky top-0 z-10 border-b bg-popover px-6 pt-2">
+        <Tabs value={tab} onValueChange={(v) => setTab(v as "role" | "alerts")}>
+          <TabsList variant="line" aria-label={t("Access settings", "Configuración de acceso")}>
+            <TabsTrigger value="role" className={tabClass}>
+              <TabIcon icon={UserIcon} />
+              {manage && role === "manager" ? t("Role and locations", "Rol y lugares") : t("Role", "Rol")}
+            </TabsTrigger>
+            <TabsTrigger value="alerts" className={tabClass}>
+              <TabIcon icon={Notification01Icon} />
+              {t("Alerts", "Avisos")}
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </div>
       <FieldGroup className="flex-1 gap-7 p-6">
-        {member.status === "invited" && (
-          <p className="type-small text-muted-foreground">
-            {t(
-              "This invitation hasn’t been accepted yet. Changes apply when they join.",
-              "Esta invitación aún no se acepta. Los cambios aplican cuando se una."
-            )}
-          </p>
-        )}
-        {manage ? (
-          <RoleChoice
-            idPrefix="acc"
-            value={role}
-            onChange={setRole}
-            blocked={(r) => roleChangeBlock(team, me, member, r)}
-          />
-        ) : (
-          <div>
-            <p className="type-label">{t("Role", "Rol")}</p>
-            <p className="mt-1 type-body">{roleName(member.role)}</p>
-            <p className="mt-0.5 type-small text-muted-foreground">{roleLine(member.role)}</p>
-          </div>
-        )}
-        {role === "manager" && manage && (
-          <LocationChoice
-            idPrefix="acc"
-            locations={locations}
-            value={locationIds}
-            onChange={setLocationIds}
-            error={tried ? locError : undefined}
-          />
-        )}
-        {worker && <RosterNote name={worker.name} />}
-        <AlertFields
-          idPrefix="acc"
-          role={role}
-          notify={notify}
-          onChange={setNotifyDraft}
-          locations={locations}
-          managerLocations={locationIds}
-          hasMobile={isPhone(member.mobile) || phoneDigits(member.mobile).length === 10}
-          hasEmail={!!member.email}
-        />
-        {manage && member.status === "active" && !self && (
-          <div className="border-t pt-6">
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={!!blockRemove}
-              aria-describedby={blockRemove ? "acc-remove-why" : undefined}
-              onClick={() => onRemove(member)}
-            >
-              {t("Remove from team", "Quitar del equipo")}
-            </Button>
-            {blockRemove && (
-              <p id="acc-remove-why" className="mt-2 type-small text-muted-foreground">
-                {blockRemove}
+        {tab === "role" && (
+          <>
+            {member.status === "invited" && (
+              <p className="type-small text-muted-foreground">
+                {t(
+                  "This invitation hasn’t been accepted yet. Changes apply when they join.",
+                  "Esta invitación aún no se acepta. Los cambios aplican cuando se una."
+                )}
               </p>
             )}
-          </div>
+            {manage ? (
+              <RoleChoice
+                idPrefix="acc"
+                value={role}
+                onChange={setRole}
+                blocked={(r) => roleChangeBlock(team, me, member, r)}
+              />
+            ) : (
+              <div>
+                <p className="type-label">{t("Role", "Rol")}</p>
+                <p className="mt-1 type-body">{roleName(member.role)}</p>
+                <p className="mt-0.5 type-small text-muted-foreground">{roleLine(member.role)}</p>
+              </div>
+            )}
+            {role === "manager" && manage && (
+              <LocationChoice
+                idPrefix="acc"
+                locations={locations}
+                value={locationIds}
+                onChange={setLocationIds}
+                error={tried ? locError : undefined}
+              />
+            )}
+            {worker && <RosterNote name={worker.name} />}
+          </>
+        )}
+        {tab === "alerts" && (
+          <AlertFields
+            idPrefix="acc"
+            role={role}
+            notify={notify}
+            onChange={setNotifyDraft}
+            locations={locations}
+            managerLocations={locationIds}
+            hasMobile={isPhone(member.mobile) || phoneDigits(member.mobile).length === 10}
+            hasEmail={!!member.email}
+          />
         )}
       </FieldGroup>
-      <SheetFooter className="sticky bottom-0 flex-row justify-end gap-3 border-t bg-popover p-4 sm:px-6">
-        <Button type="button" variant="outline" onClick={onDone}>
-          {t("Cancel", "Cancelar")}
-        </Button>
-        <Button type="submit">{t("Save", "Guardar")}</Button>
+      <SheetFooter className="sticky bottom-0 flex-row items-center gap-3 border-t bg-popover p-4 sm:px-6">
+        {/* the rare, destructive action stays quiet, on the left; why it's blocked is its tooltip */}
+        {manage && member.status === "active" && !self && (
+          <Tooltip>
+            <TooltipTrigger render={<span className="mr-auto inline-flex" tabIndex={blockRemove ? 0 : -1} />}>
+              <Button
+                type="button"
+                variant="ghost"
+                className="-ml-3 text-destructive hover:text-destructive"
+                disabled={!!blockRemove}
+                onClick={() => onRemove(member)}
+              >
+                {t("Remove from team", "Quitar del equipo")}
+              </Button>
+            </TooltipTrigger>
+            {blockRemove && <TooltipContent className="max-w-72">{blockRemove}</TooltipContent>}
+          </Tooltip>
+        )}
+        <div className="ml-auto flex gap-3">
+          <Button type="button" variant="outline" onClick={onDone}>
+            {t("Cancel", "Cancelar")}
+          </Button>
+          <Button type="submit">{t("Save", "Guardar")}</Button>
+        </div>
       </SheetFooter>
     </form>
   )
@@ -1174,12 +1204,15 @@ export function TeamRouting({
   state,
   only,
   link,
+  bare,
   className,
 }: {
   state: State
   only?: string[] | null
   /** show "Change who hears what" */
   link?: boolean
+  /** under a heading of its own: no icon or "Routing" label */
+  bare?: boolean
   className?: string
 }) {
   const t = useT()
@@ -1189,9 +1222,9 @@ export function TeamRouting({
   const owners = activeOwners(teamOf(state))
   return (
     <div className={cn("flex items-start gap-3", className)}>
-      <HugeiconsIcon icon={Route01Icon} strokeWidth={1.75} aria-hidden className="mt-0.5 size-5 shrink-0" />
+      {!bare && <HugeiconsIcon icon={Route01Icon} strokeWidth={1.75} aria-hidden className="mt-0.5 size-5 shrink-0" />}
       <div className="min-w-0">
-        <p className="type-label">{t("Routing", "A quién llega")}</p>
+        {!bare && <p className="type-label">{t("Routing", "A quién llega")}</p>}
         <ul className="mt-1 grid gap-1 type-small text-muted-foreground">
           {rows.map((r) => (
             <li key={r.location}>

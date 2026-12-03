@@ -12,6 +12,7 @@ import {
   Cancel01Icon,
   HelpCircleIcon,
   Link01Icon,
+  Clock01Icon,
   Mail01Icon,
   MessageCancel01Icon,
   PhoneOff01Icon,
@@ -73,6 +74,7 @@ import { Link } from "../_lib/nav"
 import { setState, type State, type Worker } from "../_lib/store"
 import type { StatusInfo, WorkerStatus } from "../_lib/worker-status"
 import { PrototypeMark, PrototypeTip } from "./prototype-hint"
+import { CountChip, TabIcon, tabClass } from "./dashboard-shared"
 
 type T = ReturnType<typeof useT>
 
@@ -200,6 +202,8 @@ export function PersonSheet({
   )
 }
 
+type PersonTab = "status" | "history" | "messages" | "details"
+
 function PersonBody({
   state,
   worker: w,
@@ -225,6 +229,7 @@ function PersonBody({
   const first = firstName(w.name)
   const allowance = inviteAllowance(info.log)
   const history = [...info.log].reverse()
+  const [tab, setTab] = useState<PersonTab>("status")
   const removedOn = info.log.findLast((e) => e.kind === "removed")?.on ?? ("removedOn" in w ? w.removedOn : "")
 
   const resend = () => {
@@ -265,182 +270,207 @@ function PersonBody({
         </SheetDescription>
       </SheetHeader>
 
-      <div className="flex flex-col gap-8 p-6">
-        {/* what this status means, and what the owner can (or needn't) do */}
-        <section className="rounded-lg bg-[var(--paper-soft)] p-4">
-          {removed ? (
-            <>
-              <p className="type-small">
-                {t(
-                  `Removed from the roster${removedOn ? ` on ${formatDate(removedOn)}` : ""}. FairShift doesn't text ${first}, and their past check-ins stay in the record.`,
-                  `Quitado de la lista${removedOn ? ` el ${formatDate(removedOn)}` : ""}. FairShift no le envía mensajes a ${first}, y sus check-ins anteriores se quedan en el registro.`
-                )}
-              </p>
-              {onEdit && <Button
-                className="mt-4"
-                variant="outline"
-                onClick={() => {
-                  restoreWorker(setState, w as RemovedWorker, owner)
-                  toast.add({ type: "success", title: t(`${w.name} is back on the roster`, `${w.name} regresó a la lista`) })
-                  onClose()
-                }}
-              >
-                <HugeiconsIcon icon={Undo02Icon} strokeWidth={2} data-icon="inline-start" />
-                {t("Restore to the roster", "Regresar a la lista")}
-              </Button>}
-            </>
-          ) : (
-            <StatusNote state={state} worker={w} info={info} t={t} allowance={allowance} onResend={onEdit && resend} onFix={onEdit && (() => onEdit(w))} />
-          )}
-        </section>
+      {/* tabs rather than one long panel: where they stand, their history,
+          what they get, and their details */}
+      <Tabs value={tab} onValueChange={(v) => setTab(v as PersonTab)} className="gap-0">
+        <div className="sticky top-0 z-10 border-b bg-popover px-6 pt-2">
+          <TabsList variant="line" aria-label={t(`About ${w.name}`, `Sobre ${w.name}`)} className="max-sm:overflow-x-auto">
+            <TabsTrigger value="status" className={tabClass}>
+              <TabIcon icon={UserCheck01Icon} />
+              {t("Status", "Estado")}
+            </TabsTrigger>
+            <TabsTrigger value="history" className={tabClass}>
+              <TabIcon icon={Clock01Icon} />
+              {t("History", "Historial")}
+              <CountChip count={history.length} />
+            </TabsTrigger>
+            <TabsTrigger value="messages" className={tabClass}>
+              <TabIcon icon={Mail01Icon} />
+              {t("Messages", "Mensajes")}
+            </TabsTrigger>
+            <TabsTrigger value="details" className={tabClass}>
+              <TabIcon icon={PencilEdit02Icon} />
+              {t("Details", "Datos")}
+            </TabsTrigger>
+          </TabsList>
+        </div>
+        <TabsContent value="status" className="flex flex-col gap-8 p-6">
+          {/* what this status means, and what the owner can (or needn't) do */}
+          <section className="rounded-lg bg-[var(--paper-soft)] p-4">
+            {removed ? (
+              <>
+                <p className="type-small">
+                  {t(
+                    `Removed from the roster${removedOn ? ` on ${formatDate(removedOn)}` : ""}. FairShift doesn't text ${first}, and their past check-ins stay in the record.`,
+                    `Quitado de la lista${removedOn ? ` el ${formatDate(removedOn)}` : ""}. FairShift no le envía mensajes a ${first}, y sus check-ins anteriores se quedan en el registro.`
+                  )}
+                </p>
+                {onEdit && <Button
+                  className="mt-4"
+                  variant="outline"
+                  onClick={() => {
+                    restoreWorker(setState, w as RemovedWorker, owner)
+                    toast.add({ type: "success", title: t(`${w.name} is back on the roster`, `${w.name} regresó a la lista`) })
+                    onClose()
+                  }}
+                >
+                  <HugeiconsIcon icon={Undo02Icon} strokeWidth={2} data-icon="inline-start" />
+                  {t("Restore to the roster", "Regresar a la lista")}
+                </Button>}
+              </>
+            ) : (
+              <StatusNote state={state} worker={w} info={info} t={t} allowance={allowance} onResend={onEdit && resend} onFix={onEdit && (() => onEdit(w))} />
+            )}
+          </section>
 
-        {info.consent && (
-          <Block
-            title={
-              info.status === "opted-out"
-                ? t("Earlier consent, since withdrawn", "Consentimiento anterior, ya retirado")
-                : t("Consent on record", "Consentimiento registrado")
-            }
-          >
-            <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-4 gap-y-2 type-small">
-              <dt className="text-muted-foreground">{t("Said yes", "Dijo que sí")}</dt>
-              <dd>
-                {formatDate(info.consent.on)}, {info.consent.at}
-              </dd>
-              <dt className="text-muted-foreground">{t("How", "Cómo")}</dt>
-              <dd>
-                {info.consent.how === "text"
-                  ? t("Replied YES to the invite text", "Respondió YES al mensaje de invitación")
-                  : t("Chose Yes on the consent page", "Eligió Sí en la página de consentimiento")}
-              </dd>
-              <dt className="text-muted-foreground">{t("Texts in", "Mensajes en")}</dt>
-              <dd>{t(info.consent.lang ?? w.language, languageLabel(info.consent.lang ?? w.language))}</dd>
-              <dt className="text-muted-foreground">{t("Wording", "Texto")}</dt>
-              <dd>{info.consent.wording ?? CONSENT_WORDING}</dd>
-            </dl>
+          {info.consent && (
+            <Block
+              title={
+                info.status === "opted-out"
+                  ? t("Earlier consent, since withdrawn", "Consentimiento anterior, ya retirado")
+                  : t("Consent on record", "Consentimiento registrado")
+              }
+            >
+              <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-4 gap-y-2 type-small">
+                <dt className="text-muted-foreground">{t("Said yes", "Dijo que sí")}</dt>
+                <dd>
+                  {formatDate(info.consent.on)}, {info.consent.at}
+                </dd>
+                <dt className="text-muted-foreground">{t("How", "Cómo")}</dt>
+                <dd>
+                  {info.consent.how === "text"
+                    ? t("Replied YES to the invite text", "Respondió YES al mensaje de invitación")
+                    : t("Chose Yes on the consent page", "Eligió Sí en la página de consentimiento")}
+                </dd>
+                <dt className="text-muted-foreground">{t("Texts in", "Mensajes en")}</dt>
+                <dd>{t(info.consent.lang ?? w.language, languageLabel(info.consent.lang ?? w.language))}</dd>
+                <dt className="text-muted-foreground">{t("Wording", "Texto")}</dt>
+                <dd>{info.consent.wording ?? CONSENT_WORDING}</dd>
+              </dl>
+              <p className="mt-3 flex items-center gap-1.5 type-small text-muted-foreground">
+                <HugeiconsIcon icon={SquareLock02Icon} strokeWidth={1.75} aria-hidden className="size-3.5" />
+                {t("Kept as given. It can't be edited.", "Se guarda tal como se dio. No se puede editar.")}
+              </p>
+            </Block>
+          )}
+
+          {!removed && onEdit && (
+            <Block title={t("Try it", "Pruébalo")}>
+              <PrototypeTip
+                text={t(
+                  "Prototype only: pretend this person texted FairShift, to see what the roster and the record show.",
+                  "Solo en el prototipo: simula que esta persona le escribió a FairShift, para ver qué muestran la lista y el registro."
+                )}
+              >
+                <p className="flex w-fit items-center type-small text-muted-foreground">
+                  <PrototypeMark />
+                  {t("As if they texted:", "Como si enviara:")}
+                </p>
+              </PrototypeTip>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {info.status === "invited" && (
+                  <Button size="sm" variant="outline" onClick={() => simulate("opted-in")}>YES</Button>
+                )}
+                {(info.status === "opted-out" || info.status === "declined") && (
+                  <Button size="sm" variant="outline" onClick={() => simulate("restarted")}>START</Button>
+                )}
+                {(info.status === "active" || info.status === "opted-in" || info.status === "not-answering") && (
+                  <Button size="sm" variant="outline" onClick={() => simulate("opted-out")}>STOP</Button>
+                )}
+                <Button size="sm" variant="outline" onClick={() => simulate("help")}>HELP</Button>
+                {info.status !== "failed" && (
+                  <Button size="sm" variant="ghost" onClick={() => simulate("failed")}>
+                    {t("Text fails", "Falla el mensaje")}
+                  </Button>
+                )}
+              </div>
+            </Block>
+          )}
+        </TabsContent>
+        <TabsContent value="history" className="p-6">
+            <ol className="border-t">
+              {history.map((e) => {
+                const words = consentWords(e, w.name)
+                return (
+                  <li key={e.id} className="flex gap-3 border-b py-3">
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "grid size-7 shrink-0 place-items-center rounded-full bg-foreground/[0.05] text-muted-foreground",
+                        (e.kind === "opted-in" || e.kind === "restarted") && "text-success",
+                        e.kind === "failed" && "text-warning"
+                      )}
+                    >
+                      <HugeiconsIcon icon={EVENT_ICON[e.kind]} strokeWidth={1.75} className="size-3.5" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block type-small font-medium">{words.title}</span>
+                      <span className="block type-small text-muted-foreground">{words.detail}</span>
+                      <span className="mt-0.5 block type-small text-muted-foreground tabular-nums">
+                        {formatDate(e.on, "short")}, {e.at}
+                        {e.by ? ` · ${e.by}` : ""}
+                      </span>
+                    </span>
+                  </li>
+                )
+              })}
+            </ol>
             <p className="mt-3 flex items-center gap-1.5 type-small text-muted-foreground">
               <HugeiconsIcon icon={SquareLock02Icon} strokeWidth={1.75} aria-hidden className="size-3.5" />
-              {t("Kept as given. It can't be edited.", "Se guarda tal como se dio. No se puede editar.")}
+              {t(
+                "Append only. Each change is a new, dated line; nothing is edited or removed.",
+                "Solo se agrega. Cada cambio es una línea nueva con fecha; nada se edita ni se borra."
+              )}
             </p>
-          </Block>
-        )}
 
-        <Block title={t("What they get", "Lo que recibe")}>
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-            <Button variant="outline" onClick={onPreview}>
-              <HugeiconsIcon icon={Mail01Icon} strokeWidth={2} data-icon="inline-start" />
-              {t("Preview their texts and email", "Ver sus mensajes y correo")}
-            </Button>
-            <Button variant="outline" nativeButton={false} render={<Link href={`/app/optin?w=${w.id}`} />}>
-              <HugeiconsIcon icon={Link01Icon} strokeWidth={2} data-icon="inline-start" />
-              {t("Consent page", "Página de consentimiento")}
-            </Button>
-            <Button variant="outline" nativeButton={false} render={<Link href={`/app/checkin?w=${w.id}`} />}>
-              <HugeiconsIcon icon={ViewIcon} strokeWidth={2} data-icon="inline-start" />
-              {t("Check-in page", "Página del check-in")}
-            </Button>
-          </div>
-        </Block>
-
-        <Block title={t("Details", "Datos")}>
-          <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-4 gap-y-2 type-small">
-            <dt className="text-muted-foreground">{t("Mobile", "Celular")}</dt>
-            <dd className="tabular-nums">{w.mobile || "—"}</dd>
-            <dt className="text-muted-foreground">{t("Email", "Correo")}</dt>
-            <dd className="break-all">{w.email || t("Not given", "Sin dato")}</dd>
-            <dt className="text-muted-foreground">{t("Language", "Idioma")}</dt>
-            <dd>{languageLabel(w.language)}</dd>
-            <dt className="text-muted-foreground">{t("Location", "Ubicación")}</dt>
-            <dd>{w.location}</dd>
-            <dt className="text-muted-foreground">{t("Manager", "Encargado")}</dt>
-            <dd>{w.manager || "—"}</dd>
-          </dl>
-          {!removed && (onEdit || onRemove) && (
-            <div className="mt-4 flex flex-wrap gap-2">
-              {onEdit && (
-                <Button variant="outline" size="sm" onClick={() => onEdit(w)}>
-                  {t("Edit details", "Editar datos")}
-                </Button>
-              )}
-              {onRemove && (
-                <Button variant="ghost" size="sm" onClick={() => onRemove(w)}>
-                  {t("Remove from roster", "Quitar de la lista")}
-                </Button>
-              )}
+        </TabsContent>
+        <TabsContent value="messages" className="p-6">
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+              <Button variant="outline" onClick={onPreview}>
+                <HugeiconsIcon icon={Mail01Icon} strokeWidth={2} data-icon="inline-start" />
+                {t("Preview their texts and email", "Ver sus mensajes y correo")}
+              </Button>
+              <Button variant="outline" nativeButton={false} render={<Link href={`/app/optin?w=${w.id}`} />}>
+                <HugeiconsIcon icon={Link01Icon} strokeWidth={2} data-icon="inline-start" />
+                {t("Consent page", "Página de consentimiento")}
+              </Button>
+              <Button variant="outline" nativeButton={false} render={<Link href={`/app/checkin?w=${w.id}`} />}>
+                <HugeiconsIcon icon={ViewIcon} strokeWidth={2} data-icon="inline-start" />
+                {t("Check-in page", "Página del check-in")}
+              </Button>
             </div>
-          )}
-        </Block>
 
-        <Block title={t("History", "Historial")}>
-          <ol className="border-t">
-            {history.map((e) => {
-              const words = consentWords(e, w.name)
-              return (
-                <li key={e.id} className="flex gap-3 border-b py-3">
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "grid size-7 shrink-0 place-items-center rounded-full bg-foreground/[0.05] text-muted-foreground",
-                      (e.kind === "opted-in" || e.kind === "restarted") && "text-success",
-                      e.kind === "failed" && "text-warning"
-                    )}
-                  >
-                    <HugeiconsIcon icon={EVENT_ICON[e.kind]} strokeWidth={1.75} className="size-3.5" />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block type-small font-medium">{words.title}</span>
-                    <span className="block type-small text-muted-foreground">{words.detail}</span>
-                    <span className="mt-0.5 block type-small text-muted-foreground tabular-nums">
-                      {formatDate(e.on, "short")}, {e.at}
-                      {e.by ? ` · ${e.by}` : ""}
-                    </span>
-                  </span>
-                </li>
-              )
-            })}
-          </ol>
-          <p className="mt-3 flex items-center gap-1.5 type-small text-muted-foreground">
-            <HugeiconsIcon icon={SquareLock02Icon} strokeWidth={1.75} aria-hidden className="size-3.5" />
-            {t(
-              "Append only. Each change is a new, dated line; nothing is edited or removed.",
-              "Solo se agrega. Cada cambio es una línea nueva con fecha; nada se edita ni se borra."
+        </TabsContent>
+        <TabsContent value="details" className="p-6">
+            <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-4 gap-y-2 type-small">
+              <dt className="text-muted-foreground">{t("Mobile", "Celular")}</dt>
+              <dd className="tabular-nums">{w.mobile || "—"}</dd>
+              <dt className="text-muted-foreground">{t("Email", "Correo")}</dt>
+              <dd className="break-all">{w.email || t("Not given", "Sin dato")}</dd>
+              <dt className="text-muted-foreground">{t("Language", "Idioma")}</dt>
+              <dd>{languageLabel(w.language)}</dd>
+              <dt className="text-muted-foreground">{t("Location", "Ubicación")}</dt>
+              <dd>{w.location}</dd>
+              <dt className="text-muted-foreground">{t("Manager", "Encargado")}</dt>
+              <dd>{w.manager || "—"}</dd>
+            </dl>
+            {!removed && (onEdit || onRemove) && (
+              <div className="mt-4 flex flex-wrap gap-2">
+                {onEdit && (
+                  <Button variant="outline" size="sm" onClick={() => onEdit(w)}>
+                    {t("Edit details", "Editar datos")}
+                  </Button>
+                )}
+                {onRemove && (
+                  <Button variant="ghost" size="sm" onClick={() => onRemove(w)}>
+                    {t("Remove from roster", "Quitar de la lista")}
+                  </Button>
+                )}
+              </div>
             )}
-          </p>
-        </Block>
 
-        {!removed && onEdit && (
-          <Block title={t("Try it", "Pruébalo")}>
-            <PrototypeTip
-              text={t(
-                "Prototype only: pretend this person texted FairShift, to see what the roster and the record show.",
-                "Solo en el prototipo: simula que esta persona le escribió a FairShift, para ver qué muestran la lista y el registro."
-              )}
-            >
-              <p className="flex w-fit items-center type-small text-muted-foreground">
-                <PrototypeMark />
-                {t("As if they texted:", "Como si enviara:")}
-              </p>
-            </PrototypeTip>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {info.status === "invited" && (
-                <Button size="sm" variant="outline" onClick={() => simulate("opted-in")}>YES</Button>
-              )}
-              {(info.status === "opted-out" || info.status === "declined") && (
-                <Button size="sm" variant="outline" onClick={() => simulate("restarted")}>START</Button>
-              )}
-              {(info.status === "active" || info.status === "opted-in" || info.status === "not-answering") && (
-                <Button size="sm" variant="outline" onClick={() => simulate("opted-out")}>STOP</Button>
-              )}
-              <Button size="sm" variant="outline" onClick={() => simulate("help")}>HELP</Button>
-              {info.status !== "failed" && (
-                <Button size="sm" variant="ghost" onClick={() => simulate("failed")}>
-                  {t("Text fails", "Falla el mensaje")}
-                </Button>
-              )}
-            </div>
-          </Block>
-        )}
-      </div>
+        </TabsContent>
+      </Tabs>
     </>
   )
 }

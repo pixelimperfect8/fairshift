@@ -90,20 +90,212 @@ export function loadSampleDashboard() {
   window.scrollTo({ top: 0, behavior: "instant" })
 }
 
+// ---- the sticky band and its tab bar ---------------------------------------------
+
+/** the header's height, and how much of the band stays in view when pinned */
+export const HEADER = 64
+export const STRIP = 16
+
+/**
+ * The blue mesh band at the top of a screen with tabs. It pins as you scroll:
+ * it slides up under the header until only its bottom 16px of gradient shows,
+ * and the tab bar pins just below that strip (the dashboard, setup, Team and
+ * access all work this way).
+ */
+export function StickyBand({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [top, setTop] = useState<number | undefined>(undefined)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const measure = () => setTop(HEADER + STRIP - el.offsetHeight)
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  return (
+    <div ref={ref} className="fs-band-blue sticky z-20" style={{ top }}>
+      {children}
+    </div>
+  )
+}
+
+/**
+ * True once an action in the band (its one primary button) has slid fully
+ * under the header, so the pinned tab bar can show its copy and the two never
+ * show at once.
+ */
+export function useCovered(ref: React.RefObject<HTMLElement | null>, enabled = true) {
+  const [covered, setCovered] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || !enabled) return
+    const io = new IntersectionObserver(
+      ([entry]) => setCovered(!entry.isIntersecting && entry.boundingClientRect.top < HEADER),
+      { rootMargin: `-${HEADER}px 0px 0px 0px`, threshold: 0 }
+    )
+    io.observe(el)
+    return () => {
+      io.disconnect()
+      setCovered(false)
+    }
+  }, [ref, enabled])
+  return covered
+}
+
+export type BandTab<V extends string> = {
+  value: V
+  icon: typeof InboxIcon
+  label: string
+  /** a shorter label for a phone */
+  short?: string
+  /** a count chip, set close to the label; left out when undefined */
+  count?: number
+  /** amber for things waiting on someone, quiet otherwise */
+  tone?: "warning" | "quiet"
+}
+
+/**
+ * Line tabs under the band, full width on the band's tone, pinned under the
+ * header (or under the band's strip). Each tab has its icon in a small tinted
+ * tile, its label and a count; the selected one is underlined in blue. On a
+ * phone the bar scrolls sideways. The band's primary action joins the far
+ * right of the bar once it is pinned.
+ */
+export function BandTabs<V extends string>({
+  value,
+  onChange,
+  tabs,
+  label,
+  top = HEADER + STRIP,
+  actions,
+  actionsVisible,
+}: {
+  value: V
+  onChange: (v: V) => void
+  tabs: BandTab<V>[]
+  /** what the tab list is, for screen readers */
+  label: string
+  /** where it pins, in px from the top of the window (the header is 64px tall) */
+  top?: number
+  /** shown at the far right of the bar, only while it is pinned */
+  actions?: React.ReactNode
+  /** set to decide when the actions show; otherwise they show while the bar is pinned */
+  actionsVisible?: boolean
+}) {
+  // a marker just above the bar: once it scrolls past the pin line, the bar is stuck
+  const sentinel = useRef<HTMLDivElement>(null)
+  const [stuck, setStuck] = useState(false)
+  useEffect(() => {
+    const el = sentinel.current
+    if (!el) return
+    const io = new IntersectionObserver(
+      ([entry]) =>
+        setStuck(!entry.isIntersecting && entry.boundingClientRect.top < top),
+      { rootMargin: `-${top}px 0px 0px 0px`, threshold: 0 }
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [top])
+
+  // switching tabs while the bar is pinned starts the new tab at its top,
+  // with the bar still pinned, rather than somewhere down a different page
+  const change = (v: V) => {
+    onChange(v)
+    const el = sentinel.current
+    if (!el) return
+    const y = el.getBoundingClientRect().top + window.scrollY - top + 1
+    if (window.scrollY > y) window.scrollTo({ top: y })
+  }
+
+  const show = actionsVisible ?? stuck
+  return (
+    <>
+      <div ref={sentinel} aria-hidden className="-mb-px h-px" />
+      <div
+        data-dash-tabs
+        className="sticky z-30 bg-[var(--band)]"
+        style={{ top }}
+      >
+        <div className="fs-wrap flex items-center justify-between gap-4 pt-3">
+          {/* more tabs than a phone holds: there they scroll sideways, never wrap */}
+          <Tabs
+            value={value}
+            onValueChange={(v) => change(v as V)}
+            className="min-w-0 max-sm:overflow-x-auto max-sm:[scrollbar-width:none]"
+          >
+            <TabsList variant="line" aria-label={label}>
+              {tabs.map((tab) => (
+                <TabsTrigger key={tab.value} value={tab.value} className={tabClass}>
+                  <TabIcon icon={tab.icon} />
+                  {tab.short ? (
+                    <>
+                      <span className="sm:hidden">{tab.short}</span>
+                      <span className="max-sm:hidden">{tab.label}</span>
+                    </>
+                  ) : (
+                    tab.label
+                  )}
+                  {tab.count !== undefined && <CountChip count={tab.count} tone={tab.tone} />}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+          {actions && (
+            // always in place, so it can animate both ways: it rises in and
+            // fades up when shown, and drops away when hidden. Left out on a
+            // phone, where the tabs take the whole bar
+            <div
+              inert={!show}
+              aria-hidden={!show}
+              className={cn(
+                "-mt-3 flex shrink-0 items-center gap-2 self-stretch max-sm:hidden transition-[opacity,translate] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
+                show
+                  ? "translate-y-0 opacity-100"
+                  : "pointer-events-none translate-y-3 opacity-0"
+              )}
+            >
+              {actions}
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  )
+}
+
+/** a tab's count, set close to its label: amber when something waits, quiet otherwise */
+export function CountChip({ count, tone = "quiet" }: { count: number; tone?: "warning" | "quiet" }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex min-w-5 items-center justify-center rounded-[4px] px-1 text-xs tabular-nums",
+        tone === "warning"
+          ? "bg-warning/14 text-warning"
+          : "bg-foreground/[0.06] text-muted-foreground"
+      )}
+    >
+      {count}
+    </span>
+  )
+}
+
 // ---- the views of the set-up dashboard ------------------------------------------
 
 export type DashView = "needs" | "records" | "roster" | "statements"
 
 /**
- * "Needs you", "All records" and "Roster", as line tabs under the top band, so
- * what to act on, the full history and who gets the check-in are never one long page.
+ * "Needs you", "All records", "Roster" and "Statements", as line tabs under
+ * the top band, so what to act on, the full history and who gets the check-in
+ * are never one long page.
  */
 export function DashTabs({
   value,
   onChange,
   openCount,
   workerCount,
-  top = 64,
+  top = HEADER,
   actions,
   actionsVisible,
 }: {
@@ -120,104 +312,47 @@ export function DashTabs({
   actionsVisible?: boolean
 }) {
   const t = useT()
-  // a marker just above the bar: once it scrolls past the pin line, the bar is stuck
-  const sentinel = useRef<HTMLDivElement>(null)
-  const [stuck, setStuck] = useState(false)
-  useEffect(() => {
-    const el = sentinel.current
-    if (!el) return
-    const io = new IntersectionObserver(
-      ([entry]) =>
-        setStuck(!entry.isIntersecting && entry.boundingClientRect.top < top),
-      { rootMargin: `-${top}px 0px 0px 0px`, threshold: 0 }
-    )
-    io.observe(el)
-    return () => io.disconnect()
-  }, [top])
-
-  // a full-width bar that pins under the header (or under the band's strip)
+  const tabs: BandTab<DashView>[] = [
+    {
+      value: "needs",
+      icon: InboxIcon,
+      label: t("Needs you", "Te necesita"),
+      count: openCount > 0 ? openCount : undefined,
+      tone: "warning",
+    },
+    {
+      value: "records",
+      icon: LeftToRightListBulletIcon,
+      label: t("All records", "Todos los registros"),
+      // shorter on a phone, so the tabs fit
+      short: t("Records", "Registros"),
+    },
+    ...(workerCount !== undefined
+      ? [{ value: "roster" as const, icon: UserGroupIcon, label: t("Roster", "Trabajadores"), count: workerCount }]
+      : []),
+    { value: "statements", icon: File01Icon, label: t("Statements", "Informes") },
+  ]
   return (
-    <>
-      <div ref={sentinel} aria-hidden className="-mb-px h-px" />
-      <div
-        data-dash-tabs
-        className="sticky z-30 bg-[var(--band)]"
-        style={{ top }}
-      >
-        <div className="fs-wrap flex items-center justify-between gap-4 pt-3">
-          {/* four tabs outgrow a phone: there they scroll sideways */}
-          <Tabs
-            value={value}
-            onValueChange={(v) => onChange(v as DashView)}
-            className="min-w-0 max-sm:overflow-x-auto max-sm:[scrollbar-width:none]"
-          >
-            <TabsList
-              variant="line"
-              aria-label={t("Dashboard sections", "Secciones del panel")}
-            >
-              <TabsTrigger value="needs" className={tabClass}>
-                <TabIcon icon={InboxIcon} />
-                {t("Needs you", "Te necesita")}
-                {openCount > 0 && (
-                  <span className="inline-flex min-w-5 items-center justify-center rounded-[4px] bg-warning/14 px-1 text-xs text-warning tabular-nums">
-                    {openCount}
-                  </span>
-                )}
-              </TabsTrigger>
-              <TabsTrigger value="records" className={tabClass}>
-                <TabIcon icon={LeftToRightListBulletIcon} />
-                {/* shorter on a phone, so all three tabs fit */}
-                <span className="sm:hidden">{t("Records", "Registros")}</span>
-                <span className="max-sm:hidden">
-                  {t("All records", "Todos los registros")}
-                </span>
-              </TabsTrigger>
-              {workerCount !== undefined && (
-                <TabsTrigger value="roster" className={tabClass}>
-                  <TabIcon icon={UserGroupIcon} />
-                  {t("Roster", "Trabajadores")}
-                  <span className="inline-flex min-w-5 items-center justify-center rounded-[4px] bg-foreground/[0.06] px-1 text-xs text-muted-foreground tabular-nums">
-                    {workerCount}
-                  </span>
-                </TabsTrigger>
-              )}
-              <TabsTrigger value="statements" className={tabClass}>
-                <TabIcon icon={File01Icon} />
-                {t("Statements", "Informes")}
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-          {actions && (
-            // always in place, so it can animate both ways: it rises in and
-            // fades up when shown, and drops away when hidden. Left out on a
-            // phone, where the three tabs take the whole bar
-            <div
-              inert={!(actionsVisible ?? stuck)}
-              aria-hidden={!(actionsVisible ?? stuck)}
-              className={cn(
-                "-mt-3 flex shrink-0 items-center gap-2 self-stretch max-sm:hidden transition-[opacity,translate] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
-                (actionsVisible ?? stuck)
-                  ? "translate-y-0 opacity-100"
-                  : "pointer-events-none translate-y-3 opacity-0"
-              )}
-            >
-              {actions}
-            </div>
-          )}
-        </div>
-      </div>
-    </>
+    <BandTabs
+      value={value}
+      onChange={onChange}
+      tabs={tabs}
+      label={t("Dashboard sections", "Secciones del panel")}
+      top={top}
+      actions={actions}
+      actionsVisible={actionsVisible}
+    />
   )
 }
 
 /** each tab: blue underline when selected, a little narrower on a phone */
-const tabClass = "group/tab after:bg-primary max-sm:px-1.5"
+export const tabClass = "group/tab after:bg-primary max-sm:px-1.5"
 
 /**
  * A tab's icon, on a small tile in the same warm grey as the message bubbles.
- * Left out on a phone, where three tabs only fit by their words.
+ * Left out on a phone, where the tabs only fit by their words.
  */
-function TabIcon({ icon }: { icon: typeof InboxIcon }) {
+export function TabIcon({ icon }: { icon: typeof InboxIcon }) {
   return (
     <span
       aria-hidden
