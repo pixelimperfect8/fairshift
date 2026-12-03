@@ -40,6 +40,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 
+import { PayDatesFromPayroll } from "../../_components/payroll-connect"
 import { SetupFrame, StepActions } from "../../_components/shell"
 import {
   formatDate,
@@ -327,6 +328,7 @@ export default function BusinessProfilePage() {
             <FieldLegend variant="label" className="mb-0">
               {t("Payday schedule", "Calendario de pago")}
             </FieldLegend>
+            <PayDatesFromPayroll />
             <RadioGroup
               value={profile.schedule || null}
               onValueChange={(v) => {

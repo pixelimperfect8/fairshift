@@ -5,6 +5,7 @@
 import { useSyncExternalStore } from "react"
 import type { ConsentEvent, RemovedWorker } from "./consent"
 
+import type { PayrollConnection, PayrollEvent } from "./payroll"
 import type { Team } from "./team"
 
 export type Schedule = "weekly" | "biweekly" | "semimonthly" | "monthly" | "custom"
@@ -58,6 +59,10 @@ export type State = {
    * have none: teamOf() makes the profile's contact the first owner.
    */
   team?: Team
+  /** the read-only payroll connection, through Finch (_lib/payroll.ts) */
+  payroll?: PayrollConnection
+  /** connects, syncs with changes and disconnects, append only */
+  payrollLog?: PayrollEvent[]
 }
 
 /** `by` is the team member who wrote it; older notes have none (the main owner). */

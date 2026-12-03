@@ -768,18 +768,22 @@ export function useRosterUpload({
   }
 }
 
-/** The two ways in: upload a spreadsheet, or add one person. */
+/** The ways in: connect payroll (`lead`, when given), upload a spreadsheet, or add one person. */
 export function UploadChoices({
   upload,
   onAddOne,
+  lead,
 }: {
   upload: RosterUpload
   onAddOne: () => void
+  /** shown first: the payroll connection (payroll-connect.tsx) */
+  lead?: React.ReactNode
 }) {
   const t = useT()
   const { fileRef, fileError } = upload
   return (
     <>
+      {lead}
       <div className="rounded-xl bg-white shadow-[var(--shadow-soft)] p-6 sm:p-8">
         <h2 className="type-row">{t("Upload a spreadsheet", "Sube una hoja de cálculo")}</h2>
         <p className="type-body mt-2 max-w-[34rem] text-muted-foreground">
@@ -801,7 +805,8 @@ export function UploadChoices({
           }}
         />
         <div className="mt-6 flex flex-wrap gap-3">
-          <Button onClick={() => fileRef.current?.click()}>
+          {/* with payroll offered first, that is the one blue button */}
+          <Button variant={lead ? "outline" : "default"} onClick={() => fileRef.current?.click()}>
             <HugeiconsIcon icon={Upload04Icon} strokeWidth={2} data-icon="inline-start" />
             {t("Choose a file", "Elegir un archivo")}
           </Button>
