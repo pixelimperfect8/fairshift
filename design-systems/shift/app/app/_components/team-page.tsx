@@ -13,11 +13,14 @@ import {
   ArrowDown01Icon,
   ArrowLeft01Icon,
   Clock01Icon,
+  FilterHorizontalIcon,
   InformationCircleIcon,
   Mail01Icon,
   MoreHorizontalIcon,
   Notification01Icon,
+  Search01Icon,
   Shield01Icon,
+  SmartPhone01Icon,
   Tick02Icon,
   UserAdd01Icon,
   UserMultiple02Icon,
@@ -39,6 +42,9 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
+import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { toast } from "@/components/ui/toast"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 
@@ -267,13 +273,7 @@ function ManageTeam({ state }: { state: State }) {
               </Empty>
             )}
 
-            <section aria-label={t("People", "Personas")}>
-              <ul className="overflow-hidden rounded-xl bg-white shadow-[var(--shadow-soft)]">
-                {people.map((m) => (
-                  <MemberRow key={m.id} member={m} me={me} state={state} actions={actions} />
-                ))}
-              </ul>
-            </section>
+            <PeopleTable people={people} me={me} state={state} actions={actions} />
 
             <RolesTable />
           </>
@@ -445,7 +445,6 @@ function MemberRow({
   actions: RowActions
 }) {
   const t = useT()
-  const router = useRouter()
   const team = teamOf(state)
   const notifyLine = useNotifyLine()
   const places = memberLocations(m, state.profile.locations)
@@ -454,7 +453,6 @@ function MemberRow({
   const invited = m.status === "invited"
   const expired = isExpired(m)
   const you = m.id === me.id
-  const blockRemove = removeBlock(team, me, m)
   const contact = [m.title, m.name.trim() && m.email, m.mobile && isPhone(m.mobile) ? formatPhone(m.mobile) : m.mobile]
     .filter(Boolean)
     .join(" · ")
@@ -529,6 +527,31 @@ function MemberRow({
           </div>
         )}
       </div>
+      <MemberMenu member={m} me={me} state={state} actions={actions} />
+    </li>
+  )
+}
+
+
+/** A person's "…" menu: the same actions in the people table and the invitations list. */
+function MemberMenu({
+  member: m,
+  me,
+  state,
+  actions,
+}: {
+  member: Member
+  me: Member
+  state: State
+  actions: RowActions
+}) {
+  const t = useT()
+  const router = useRouter()
+  const team = teamOf(state)
+  const invited = m.status === "invited"
+  const you = m.id === me.id
+  const blockRemove = removeBlock(team, me, m)
+  return (
       <DropdownMenu>
         <DropdownMenuTrigger
           render={<Button variant="ghost" size="icon-sm" className="-mr-2 shrink-0" />}
@@ -585,7 +608,6 @@ function MemberRow({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
-    </li>
   )
 }
 
@@ -857,5 +879,225 @@ function YourAccess({ state }: { state: State }) {
         )}
       </main>
     </>
+  )
+}
+
+// ---- the people table -------------------------------------------------------------------
+
+/** Copies text, with a fallback for pages (like the shared copy) where the clipboard API is blocked. */
+async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    try {
+      const area = document.createElement("textarea")
+      area.value = text
+      area.style.position = "fixed"
+      area.style.opacity = "0"
+      document.body.appendChild(area)
+      area.select()
+      const ok = document.execCommand("copy")
+      area.remove()
+      return ok
+    } catch {
+      return false
+    }
+  }
+}
+
+/** An email or phone as an icon: the value shows on hover, a click copies it. */
+function ContactIcon({ kind, value, name }: { kind: "email" | "phone"; value: string; name: string }) {
+  const t = useT()
+  const label = kind === "email" ? t("Email", "Correo") : t("Mobile", "Celular")
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <button
+            type="button"
+            aria-label={t(`Copy ${name}'s ${label.toLowerCase()}: ${value}`, `Copiar ${label.toLowerCase()} de ${name}: ${value}`)}
+            className="grid size-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+            onClick={async () => {
+              const ok = await copyText(value)
+              toast.add(
+                ok
+                  ? { type: "success", title: t(`${label} copied`, `${label} copiado`), description: value }
+                  : { title: t("Couldn't copy", "No se pudo copiar"), description: value }
+              )
+            }}
+          />
+        }
+      >
+        <HugeiconsIcon icon={kind === "email" ? Mail01Icon : SmartPhone01Icon} strokeWidth={1.75} aria-hidden className="size-4" />
+      </TooltipTrigger>
+      <TooltipContent>
+        <span className="tabular-nums">{value}</span>
+        <span className="ml-2 opacity-60">{t("Click to copy", "Clic para copiar")}</span>
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
+const ALL_ROLES = "all"
+
+function PeopleTable({
+  people,
+  me,
+  state,
+  actions,
+}: {
+  people: Member[]
+  me: Member
+  state: State
+  actions: RowActions
+}) {
+  const t = useT()
+  const notifyLine = useNotifyLine()
+  const [query, setQuery] = useState("")
+  const [role, setRole] = useState<Role | typeof ALL_ROLES>(ALL_ROLES)
+
+  const q = query.trim().toLowerCase()
+  const phone = (m: Member) => (m.mobile && isPhone(m.mobile) ? formatPhone(m.mobile) : m.mobile)
+  const places = (m: Member) => {
+    const list = memberLocations(m, state.profile.locations)
+    if (list === null) return t("All locations", "Todos los lugares")
+    return list.length ? list.map((l) => l.name).join(", ") : t("No locations", "Sin lugares")
+  }
+  const shown = people.filter(
+    (m) =>
+      (role === ALL_ROLES || m.role === role) &&
+      (!q ||
+        [displayName(m), m.title, m.email, m.mobile, phone(m), roleName(m.role), places(m)]
+          .filter(Boolean)
+          .some((v) => String(v).toLowerCase().includes(q)))
+  )
+  const counts = (r: Role) => people.filter((m) => m.role === r).length
+  const roleOptions = [
+    { value: ALL_ROLES, label: t("All roles", "Todos los roles"), n: people.length },
+    ...ROLES.filter((r) => counts(r) > 0).map((r) => ({ value: r, label: roleName(r), n: counts(r) })),
+  ]
+  const chosen = roleOptions.find((o) => o.value === role)
+
+  return (
+    <section aria-label={t("People", "Personas")}>
+      <div className="flex flex-wrap items-center gap-2">
+        <InputGroup className="max-w-sm flex-1 basis-64">
+          <InputGroupInput
+            type="search"
+            aria-label={t("Search the team", "Buscar en el equipo")}
+            placeholder={t("Search by name, title, email or number", "Busca por nombre, puesto, correo o número")}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <InputGroupAddon>
+            <HugeiconsIcon icon={Search01Icon} strokeWidth={2} />
+          </InputGroupAddon>
+        </InputGroup>
+        <Select value={role} onValueChange={(v) => v != null && setRole(v as Role | typeof ALL_ROLES)}>
+          <SelectTrigger
+            aria-label={t("Show people by role", "Mostrar personas por rol")}
+            className={cn("w-auto min-w-40", role !== ALL_ROLES && "bg-primary/10 text-primary")}
+          >
+            <HugeiconsIcon icon={FilterHorizontalIcon} strokeWidth={2} className="size-4 opacity-70" />
+            <span data-slot="select-value" className="flex flex-1 items-center gap-1.5 truncate text-left">
+              {chosen?.label}
+              <span className="tabular-nums opacity-60">{chosen?.n}</span>
+            </span>
+          </SelectTrigger>
+          <SelectContent>
+            {roleOptions.map((o) => (
+              <SelectItem key={o.value} value={o.value}>
+                <span className="flex w-full items-center justify-between gap-6">
+                  {o.label}
+                  <span className="tabular-nums text-muted-foreground">{o.n}</span>
+                </span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="mt-6">
+        {shown.length ? (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t("Name", "Nombre")}</TableHead>
+                <TableHead className="max-md:hidden">{t("Title", "Puesto")}</TableHead>
+                <TableHead>{t("Role", "Rol")}</TableHead>
+                <TableHead className="max-lg:hidden">{t("Locations", "Lugares")}</TableHead>
+                <TableHead>{t("Contact", "Contacto")}</TableHead>
+                <TableHead>{t("Alerts", "Avisos")}</TableHead>
+                <TableHead className="text-right">{t("Actions", "Acciones")}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {shown.map((m) => {
+                const alerts = notifyLine(m, state.profile.locations)
+                return (
+                  <TableRow key={m.id}>
+                    <TableCell>
+                      <span className="flex items-center gap-3">
+                        <Initials name={displayName(m)} />
+                        <span className="font-medium">{displayName(m)}</span>
+                      </span>
+                    </TableCell>
+                    <TableCell className="text-muted-foreground max-md:hidden">{m.title || "—"}</TableCell>
+                    <TableCell>
+                      <Chip tone="role">{roleName(m.role)}</Chip>
+                    </TableCell>
+                    <TableCell className="max-lg:hidden">{places(m)}</TableCell>
+                    <TableCell className="py-1">
+                      <span className="flex items-center gap-0.5">
+                        {m.email && <ContactIcon kind="email" value={m.email} name={displayName(m)} />}
+                        {m.mobile && <ContactIcon kind="phone" value={phone(m)} name={displayName(m)} />}
+                      </span>
+                    </TableCell>
+                    <TableCell className="py-1">
+                      {alerts ? (
+                        <Tooltip>
+                          <TooltipTrigger
+                            render={
+                              <button
+                                type="button"
+                                aria-label={t(`Alerts: ${alerts}`, `Avisos: ${alerts}`)}
+                                className="grid size-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+                              />
+                            }
+                          >
+                            <HugeiconsIcon icon={Notification01Icon} strokeWidth={1.75} aria-hidden className="size-4" />
+                          </TooltipTrigger>
+                          <TooltipContent className="max-w-72">{alerts}</TooltipContent>
+                        </Tooltip>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="py-1 text-right">
+                      <MemberMenu member={m} me={me} state={state} actions={actions} />
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
+            </TableBody>
+          </Table>
+        ) : (
+          <div className="border-y py-10">
+            <p className="type-body">{t("No one matches.", "Nadie coincide.")}</p>
+            <Button
+              variant="outline"
+              className="mt-4"
+              onClick={() => {
+                setQuery("")
+                setRole(ALL_ROLES)
+              }}
+            >
+              {t("Show everyone", "Ver a todos")}
+            </Button>
+          </div>
+        )}
+      </div>
+    </section>
   )
 }
