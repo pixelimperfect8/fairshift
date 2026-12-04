@@ -469,7 +469,7 @@ function EmailView({
 }) {
   const t = useT()
   return (
-    <article lang={lang} className="overflow-hidden rounded-xl border bg-white text-[#0a0a0a]">
+    <article lang={lang} className="fs-paper overflow-hidden rounded-xl border bg-white text-[#0a0a0a]">
       <dl className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 border-b border-[#0a0a0a]/10 px-5 py-4 text-sm">
         <dt className="text-[#5f5f5c]">{t("From", "De")}</dt>
         <dd className="truncate">{email.from}</dd>

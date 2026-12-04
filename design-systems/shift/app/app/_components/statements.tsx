@@ -427,7 +427,7 @@ function StatementDocument({ st, hash }: { st: Statement; hash: string }) {
     })[k] ?? k
 
   return (
-    <article className="mx-auto min-w-0 max-w-[52rem] rounded-md bg-white px-5 py-8 text-[#0a0a0a] shadow-[var(--shadow-soft)] sm:px-12 sm:py-12">
+    <article className="fs-paper mx-auto min-w-0 max-w-[52rem] rounded-md bg-white px-5 py-8 text-[#0a0a0a] shadow-[var(--shadow-soft)] sm:px-12 sm:py-12">
       <div className="h-[3px] bg-primary" />
       <div className="mt-4 flex items-baseline justify-between gap-4">
         <span className="type-label text-primary">FairShift</span>

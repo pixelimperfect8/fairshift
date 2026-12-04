@@ -752,7 +752,7 @@ export function InvitePreview({
           </TabsList>
         </Tabs>
         {tab === "email" ? (
-          <article lang={c.lang} className="overflow-hidden rounded-xl border bg-white">
+          <article lang={c.lang} className="fs-paper overflow-hidden rounded-xl border bg-white">
             <dl className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 border-b px-5 py-4 type-small">
               <dt className="text-muted-foreground">{t("From", "De")}</dt>
               <dd className="truncate">{c.email.from}</dd>

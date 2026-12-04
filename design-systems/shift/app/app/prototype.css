@@ -379,3 +379,27 @@ html.dark .fs-app > div > .fs-band {
 html.dark [data-setup-progress] li > span[aria-hidden] {
   background: #ffffff17 !important;
 }
+
+/* Paper stays paper: emails and statements are shown as an inbox or a printout
+   would show them, so in dark mode they keep their light tokens and white. */
+html.dark .fs-paper {
+  color-scheme: light;
+  --background: #ffffff;
+  --foreground: #0a0a0a;
+  --card: #ebe4de;
+  --muted: #ebe4de;
+  --muted-foreground: #5f5f5c;
+  --border: rgb(10 10 10 / 0.09);
+  --input: rgb(10 10 10 / 0.12);
+  --paper: #ffffff;
+  --paper-2: #ebe4de;
+  --paper-soft: #f1ebe6;
+  --paper-softer: #f6f1ec;
+  --primary: #2340ff;
+  --ink: #0a0a0a;
+  color: #0a0a0a;
+}
+html.dark .fs-paper.bg-white,
+html.dark .fs-paper .bg-white {
+  background-color: #ffffff;
+}

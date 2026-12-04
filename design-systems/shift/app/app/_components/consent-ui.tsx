@@ -647,7 +647,7 @@ export function TextThread({
 export function EmailPreview({ lang, worker, state }: { lang: MsgLang; worker: Pick<Worker, "id" | "name">; state: State }) {
   const m = inviteEmail(lang, worker, state.profile.name, state.profile.contactName)
   return (
-    <div className="overflow-hidden rounded-xl bg-white shadow-[var(--shadow-soft)]" lang={lang}>
+    <div className="fs-paper overflow-hidden rounded-xl bg-white shadow-[var(--shadow-soft)]" lang={lang}>
       <div className="border-b px-5 py-3 type-small">
         <p>
           <span className="font-medium">{m.from}</span>{" "}
