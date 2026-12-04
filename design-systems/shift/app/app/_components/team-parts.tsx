@@ -834,16 +834,19 @@ export function AccessSheet({
   onClose,
   onRemove,
   state,
+  startTab = "role",
 }: {
   member: Member | null
   onClose: () => void
   onRemove: (m: Member) => void
   state: State
+  /** the bell in the people table opens straight on Alerts */
+  startTab?: "role" | "alerts"
 }) {
   return (
     <Sheet open={!!member} onOpenChange={(o) => !o && onClose()}>
       <SheetContent side="right" className="w-full gap-0 overflow-y-auto data-[side=right]:max-sm:w-full data-[side=right]:sm:max-w-xl">
-        {member && <AccessForm key={member.id} member={member} state={state} onDone={onClose} onRemove={onRemove} />}
+        {member && <AccessForm key={member.id + startTab} member={member} state={state} onDone={onClose} onRemove={onRemove} startTab={startTab} />}
       </SheetContent>
     </Sheet>
   )
@@ -854,11 +857,13 @@ function AccessForm({
   state,
   onDone,
   onRemove,
+  startTab,
 }: {
   member: Member
   state: State
   onDone: () => void
   onRemove: (m: Member) => void
+  startTab: "role" | "alerts"
 }) {
   const t = useT()
   const team = teamOf(state)
@@ -874,7 +879,7 @@ function AccessForm({
   const [notify, setNotifyDraft] = useState<Notify>(member.notify)
   const [tried, setTried] = useState(false)
   // two tabs rather than one long sheet: who they are on the team, and what they hear
-  const [tab, setTab] = useState<"role" | "alerts">("role")
+  const [tab, setTab] = useState<"role" | "alerts">(startTab)
   const worker = linkedWorker(state.workers, member)
   const blockRemove = removeBlock(team, me, member)
   const locError =
@@ -915,7 +920,7 @@ function AccessForm({
           </div>
         </div>
       </SheetHeader>
-      <div className="sticky top-0 z-10 border-b bg-popover px-6 pt-2">
+      <div className="sticky top-0 z-10 border-b bg-[var(--band)] px-6 pt-2">
         <Tabs value={tab} onValueChange={(v) => setTab(v as "role" | "alerts")}>
           <TabsList variant="line" aria-label={t("Access settings", "Configuración de acceso")}>
             <TabsTrigger value="role" className={tabClass}>

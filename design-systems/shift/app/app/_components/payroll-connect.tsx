@@ -1060,7 +1060,7 @@ function ChangesSheet({ open, onClose }: { open: boolean; onClose: () => void })
           </SheetDescription>
         </SheetHeader>
         <PanelTabs
-          className="mt-4 px-6"
+          className="mt-4 bg-[var(--band)] px-6 pt-2"
           value={tab}
           onChange={setTab}
           label={t("Payroll changes", "Cambios de la nómina")}

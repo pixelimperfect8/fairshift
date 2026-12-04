@@ -1,6 +1,9 @@
 /* The onboarding prototype wears the V2-A daylight palette: the values of the
    .v2a block at the end of site/src/app/globals.css. They are scoped to the
-   prototype's own wrapper, so the design system page at / keeps its tokens. */
+   prototype's own wrapper, so the design system page at / keeps its tokens. The body
+   carries them too while the prototype is on screen, so sheets, menus and dialogs
+   (rendered outside the wrapper) use the same band and greys, as in dark mode. */
+body:has(.fs-app),
 .fs-app {
   /* A white page with one warm family of greys: the header band keeps its
      warm tone, and every grey below is the same warm hue, a step deeper. */

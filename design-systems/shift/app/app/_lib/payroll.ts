@@ -116,7 +116,7 @@ function changed(list: Employee[]): Employee[] {
       e.id === "e-ana"
         ? { ...e, status: "terminated" as const }
         : e.id === "e-luz"
-          ? { ...e, mobile: "(530) 555-0131" }
+          ? { ...e, mobile: "(530) 555-0137" }
           : e
     ),
     { id: "e-isabel", name: "Isabel Cruz", mobile: "(530) 555-0125", language: "Spanish", location: SHED, managerId: "e-june", type: "w2", pay: "hourly", status: "active", groups: ["pg-shed"] },

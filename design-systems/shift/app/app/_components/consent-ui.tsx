@@ -273,7 +273,7 @@ function PersonBody({
       {/* tabs rather than one long panel: where they stand, their history,
           what they get, and their details */}
       <Tabs value={tab} onValueChange={(v) => setTab(v as PersonTab)} className="gap-0">
-        <div className="sticky top-0 z-10 border-b bg-popover px-6 pt-2">
+        <div className="sticky top-0 z-10 border-b bg-[var(--band)] px-6 pt-2">
           <TabsList variant="line" aria-label={t(`About ${w.name}`, `Sobre ${w.name}`)} className="max-sm:overflow-x-auto">
             <TabsTrigger value="status" className={tabClass}>
               <TabIcon icon={UserCheck01Icon} />

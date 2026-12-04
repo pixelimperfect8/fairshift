@@ -158,8 +158,16 @@ function ManageTeam({ state }: { state: State }) {
     (m) => m.status !== "removed" && m.role === "manager" && !memberLocations(m, state.profile.locations)?.length
   )
 
+  const [editTab, setEditTab] = useState<"role" | "alerts">("role")
   const actions = {
-    edit: setEditing,
+    edit: (m: Member) => {
+      setEditTab("role")
+      setEditing(m)
+    },
+    alerts: (m: Member) => {
+      setEditTab("alerts")
+      setEditing(m)
+    },
     remove: setRemoving,
     preview: setPreviewing,
     transfer: () => setTransferring(true),
@@ -281,19 +289,7 @@ function ManageTeam({ state }: { state: State }) {
 
         {view === "invites" &&
           (waiting.length > 0 ? (
-            <section aria-label={t("Invitations", "Invitaciones")}>
-              <p className="type-small text-muted-foreground">
-                {t(
-                  "An invitation link works for 7 days. Resend it to start the 7 days again.",
-                  "Un enlace de invitación funciona 7 días. Reenvíalo para empezar los 7 días otra vez."
-                )}
-              </p>
-              <ul className="mt-5 overflow-hidden rounded-xl bg-white shadow-[var(--shadow-soft)]">
-                {waiting.map((m) => (
-                  <MemberRow key={m.id} member={m} me={me} state={state} actions={actions} />
-                ))}
-              </ul>
-            </section>
+            <InvitesTable invites={waiting} me={me} state={state} actions={actions} />
           ) : (
             <Empty className="py-16">
               <EmptyHeader>
@@ -316,17 +312,7 @@ function ManageTeam({ state }: { state: State }) {
             </Empty>
           ))}
 
-        {view === "alerts" && (
-          <>
-            <section aria-labelledby="team-routing" className="grid gap-5">
-              <h2 id="team-routing" className="type-row">
-                {t("Who hears what", "Quién recibe qué")}
-              </h2>
-              <TeamRouting state={state} bare />
-            </section>
-            <MessagesWeSend state={state} />
-          </>
-        )}
+        {view === "alerts" && <MessagesWeSend state={state} />}
 
         {view === "history" && (
           <>
@@ -369,6 +355,7 @@ function ManageTeam({ state }: { state: State }) {
       <InviteSheet open={inviting} onOpenChange={setInviting} state={state} />
       <AccessSheet
         member={editing}
+        startTab={editTab}
         state={state}
         onClose={() => setEditing(null)}
         onRemove={(m) => {
@@ -416,6 +403,8 @@ function InfoTip({ label }: { label: string }) {
 
 type RowActions = {
   edit: (m: Member) => void
+  /** opens the same sheet on its Alerts tab */
+  alerts: (m: Member) => void
   remove: (m: Member) => void
   preview: (m: Member) => void
   transfer: () => void
@@ -432,106 +421,6 @@ function useElsewhere(m: Member) {
       return match ? [{ business: org.saved[b.id].profile.name || b.name, role: match.role }] : []
     })
 }
-
-function MemberRow({
-  member: m,
-  me,
-  state,
-  actions,
-}: {
-  member: Member
-  me: Member
-  state: State
-  actions: RowActions
-}) {
-  const t = useT()
-  const team = teamOf(state)
-  const notifyLine = useNotifyLine()
-  const places = memberLocations(m, state.profile.locations)
-  const worker = linkedWorker(state.workers, m)
-  const elsewhere = useElsewhere(m)
-  const invited = m.status === "invited"
-  const expired = isExpired(m)
-  const you = m.id === me.id
-  const contact = [m.title, m.name.trim() && m.email, m.mobile && isPhone(m.mobile) ? formatPhone(m.mobile) : m.mobile]
-    .filter(Boolean)
-    .join(" · ")
-  const alerts = !invited && notifyLine(m, state.profile.locations)
-
-  return (
-    <li className="flex items-center gap-4 border-t px-5 py-3.5 first:border-t-0">
-      <Initials name={displayName(m)} className={cn(invited && "border border-dashed border-foreground/25 bg-transparent")} />
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="type-label mr-0.5">{displayName(m)}</span>
-          {you && <Chip tone="you">{t("You", "Tú")}</Chip>}
-          {m.id === team.primaryId && <Chip>{t("Main contact", "Contacto principal")}</Chip>}
-          {/* role, places and alerts share the name's line, so each person is two lines */}
-          <Chip tone="role">{roleName(m.role)}</Chip>
-          {places && (places.length ? places.map((l) => <Chip key={l.id}>{l.name}</Chip>) : <Chip tone="warning">{t("No locations", "Sin lugares")}</Chip>)}
-          {invited && (
-            // when it ends shows; when and how it went out is the tooltip
-            <Tooltip>
-              <TooltipTrigger render={<span tabIndex={0} className="inline-flex rounded-[4px]" />}>
-                <Chip tone={expired ? "warning" : "neutral"}>
-                  {expired
-                    ? t(`Expired ${formatDate(inviteExpires(m), "short")}`, `Venció el ${formatDate(inviteExpires(m), "short")}`)
-                    : t(`Until ${formatDate(inviteExpires(m), "short")}`, `Hasta el ${formatDate(inviteExpires(m), "short")}`)}
-                </Chip>
-              </TooltipTrigger>
-              <TooltipContent>
-                {t(
-                  `Invited ${formatDate(m.invitedOn ?? "", "short")} by ${m.sentBy === "text" ? "text" : "email"}`,
-                  `Invitado el ${formatDate(m.invitedOn ?? "", "short")} por ${m.sentBy === "text" ? "texto" : "correo"}`
-                )}
-              </TooltipContent>
-            </Tooltip>
-          )}
-          {worker && <Chip>{t("Also on the worker roster", "También en la lista de trabajadores")}</Chip>}
-          {elsewhere.map((e) => (
-            <Chip key={e.business}>
-              {t(`Also at ${e.business}, ${roleName(e.role).toLowerCase()}`, `También en ${e.business}, ${roleName(e.role).toLowerCase()}`)}
-            </Chip>
-          ))}
-          {alerts && (
-            // their alerts are secondary here (Alerts and messages has the full routing)
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <button
-                    type="button"
-                    aria-label={t(`Alerts: ${alerts}`, `Avisos: ${alerts}`)}
-                    className="grid size-6 place-items-center rounded-md text-muted-foreground transition-colors hover:text-foreground"
-                  />
-                }
-              >
-                <HugeiconsIcon icon={Notification01Icon} strokeWidth={1.75} aria-hidden className="size-3.5" />
-              </TooltipTrigger>
-              <TooltipContent className="max-w-72">{alerts}</TooltipContent>
-            </Tooltip>
-          )}
-        </div>
-        {contact && <p className="mt-0.5 truncate type-small text-muted-foreground">{contact}</p>}
-        {invited && expired && (
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                resendInvite(m.id)
-                toast.add({ type: "success", title: t(`Invitation resent to ${displayName(m)}`, `Invitación reenviada a ${displayName(m)}`) })
-              }}
-            >
-              {t("Resend invitation", "Reenviar invitación")}
-            </Button>
-          </div>
-        )}
-      </div>
-      <MemberMenu member={m} me={me} state={state} actions={actions} />
-    </li>
-  )
-}
-
 
 /** A person's "…" menu: the same actions in the people table and the invitations list. */
 function MemberMenu({
@@ -1061,14 +950,18 @@ function PeopleTable({
                             render={
                               <button
                                 type="button"
-                                aria-label={t(`Alerts: ${alerts}`, `Avisos: ${alerts}`)}
+                                aria-label={t(`Alerts: ${alerts}. Change alerts`, `Avisos: ${alerts}. Cambiar avisos`)}
+                                onClick={() => actions.alerts(m)}
                                 className="grid size-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
                               />
                             }
                           >
                             <HugeiconsIcon icon={Notification01Icon} strokeWidth={1.75} aria-hidden className="size-4" />
                           </TooltipTrigger>
-                          <TooltipContent className="max-w-72">{alerts}</TooltipContent>
+                          <TooltipContent className="max-w-72">
+                            {alerts}
+                            <span className="mt-1 block opacity-60">{t("Click to change", "Clic para cambiar")}</span>
+                          </TooltipContent>
                         </Tooltip>
                       ) : (
                         <span className="text-muted-foreground">—</span>
@@ -1098,6 +991,121 @@ function PeopleTable({
           </div>
         )}
       </div>
+    </section>
+  )
+}
+
+// ---- the invitations table --------------------------------------------------------------
+
+function InvitesTable({
+  invites,
+  me,
+  state,
+  actions,
+}: {
+  invites: Member[]
+  me: Member
+  state: State
+  actions: RowActions
+}) {
+  const t = useT()
+  const phone = (m: Member) => (m.mobile && isPhone(m.mobile) ? formatPhone(m.mobile) : m.mobile)
+  const places = (m: Member) => {
+    const list = memberLocations(m, state.profile.locations)
+    if (list === null) return t("All locations", "Todos los lugares")
+    return list.length ? list.map((l) => l.name).join(", ") : t("No locations", "Sin lugares")
+  }
+  const resend = (m: Member) => {
+    resendInvite(m.id)
+    toast.add({ type: "success", title: t(`Invitation resent to ${displayName(m)}`, `Invitación reenviada a ${displayName(m)}`) })
+  }
+
+  return (
+    <section aria-label={t("Invitations", "Invitaciones")}>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t("Name", "Nombre")}</TableHead>
+            <TableHead>{t("Role", "Rol")}</TableHead>
+            <TableHead className="max-xl:hidden">{t("Locations", "Lugares")}</TableHead>
+            <TableHead className="max-md:hidden">{t("Sent", "Enviada")}</TableHead>
+            <TableHead>
+              <span className="inline-flex items-center gap-1">
+                {t("Link", "Enlace")}
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <button
+                        type="button"
+                        aria-label={t("About invitation links", "Sobre los enlaces de invitación")}
+                        className="grid size-5 place-items-center rounded-full text-muted-foreground hover:text-foreground"
+                      />
+                    }
+                  >
+                    <HugeiconsIcon icon={InformationCircleIcon} strokeWidth={1.75} aria-hidden className="size-3.5" />
+                  </TooltipTrigger>
+                  <TooltipContent className="max-w-64">
+                    {t(
+                      "An invitation link works for 7 days. Resend it to start the 7 days again.",
+                      "Un enlace de invitación funciona 7 días. Reenvíalo para empezar los 7 días otra vez."
+                    )}
+                  </TooltipContent>
+                </Tooltip>
+              </span>
+            </TableHead>
+            <TableHead>{t("Contact", "Contacto")}</TableHead>
+            <TableHead className="text-right">{t("Actions", "Acciones")}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {invites.map((m) => {
+            const expired = isExpired(m)
+            return (
+              <TableRow key={m.id}>
+                <TableCell>
+                  <span className="flex items-center gap-3">
+                    <Initials name={displayName(m)} className="border border-dashed border-foreground/25 bg-transparent" />
+                    <span className="font-medium">{displayName(m)}</span>
+                  </span>
+                </TableCell>
+                <TableCell>
+                  <Chip tone="role">{roleName(m.role)}</Chip>
+                </TableCell>
+                <TableCell className="max-xl:hidden">{places(m)}</TableCell>
+                <TableCell className="text-muted-foreground max-md:hidden">
+                  {t(
+                    `${formatDate(m.invitedOn ?? "", "short")} by ${m.sentBy === "text" ? "text" : "email"}`,
+                    `${formatDate(m.invitedOn ?? "", "short")} por ${m.sentBy === "text" ? "texto" : "correo"}`
+                  )}
+                </TableCell>
+                <TableCell className="py-1">
+                  <span className="flex items-center gap-2">
+                    <Chip tone={expired ? "warning" : "neutral"}>
+                      {expired
+                        ? t(`Expired ${formatDate(inviteExpires(m), "short")}`, `Venció el ${formatDate(inviteExpires(m), "short")}`)
+                        : t(`Until ${formatDate(inviteExpires(m), "short")}`, `Hasta el ${formatDate(inviteExpires(m), "short")}`)}
+                    </Chip>
+                    {expired && (
+                      <Button size="sm" variant="outline" onClick={() => resend(m)}>
+                        {t("Resend", "Reenviar")}
+                      </Button>
+                    )}
+                  </span>
+                </TableCell>
+                <TableCell className="py-1">
+                  <span className="flex items-center gap-0.5">
+                    {m.email && <ContactIcon kind="email" value={m.email} name={displayName(m)} />}
+                    {m.mobile && <ContactIcon kind="phone" value={phone(m)} name={displayName(m)} />}
+                  </span>
+                </TableCell>
+                <TableCell className="py-1 text-right">
+                  <MemberMenu member={m} me={me} state={state} actions={actions} />
+                </TableCell>
+              </TableRow>
+            )
+          })}
+        </TableBody>
+      </Table>
     </section>
   )
 }
