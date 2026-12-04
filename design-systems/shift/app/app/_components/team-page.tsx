@@ -1005,7 +1005,7 @@ function PeopleTable({
               <span className="tabular-nums opacity-60">{chosen?.n}</span>
             </span>
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent alignItemWithTrigger={false} align="start" className="w-auto min-w-(--anchor-width)">
             {roleOptions.map((o) => (
               <SelectItem key={o.value} value={o.value}>
                 <span className="flex w-full items-center justify-between gap-6">

@@ -273,7 +273,7 @@ export function RosterList({
                 </span>
               </span>
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent alignItemWithTrigger={false} align="start" className="w-auto min-w-(--anchor-width)">
               {filters.map((f) => (
                 <SelectItem key={f.value} value={f.value}>
                   <span className="flex w-full items-center justify-between gap-6">
