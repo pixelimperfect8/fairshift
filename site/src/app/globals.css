@@ -395,3 +395,52 @@
   background: var(--color-paper-2);
   border-color: transparent;
 }
+
+/* ------------------------------------------------------------------ */
+/* v2-A: the product's mesh gradient, as a 16px strip between the nav   */
+/* and the hero. It is the same strip the product shows under its       */
+/* header when the blue band pins (design-systems/shift/app/app/        */
+/* prototype.css, .fs-band-blue): the same six colour points over the   */
+/* brand blue, drifting on the same 16s loop.                           */
+/* ------------------------------------------------------------------ */
+@property --mesh1x { syntax: "<percentage>"; inherits: false; initial-value: 8%; }
+@property --mesh1y { syntax: "<percentage>"; inherits: false; initial-value: 12%; }
+@property --mesh2x { syntax: "<percentage>"; inherits: false; initial-value: 48%; }
+@property --mesh2y { syntax: "<percentage>"; inherits: false; initial-value: 4%; }
+@property --mesh3x { syntax: "<percentage>"; inherits: false; initial-value: 92%; }
+@property --mesh3y { syntax: "<percentage>"; inherits: false; initial-value: 10%; }
+@property --mesh4x { syntax: "<percentage>"; inherits: false; initial-value: 18%; }
+@property --mesh4y { syntax: "<percentage>"; inherits: false; initial-value: 92%; }
+@property --mesh5x { syntax: "<percentage>"; inherits: false; initial-value: 60%; }
+@property --mesh5y { syntax: "<percentage>"; inherits: false; initial-value: 96%; }
+@property --mesh6x { syntax: "<percentage>"; inherits: false; initial-value: 96%; }
+@property --mesh6y { syntax: "<percentage>"; inherits: false; initial-value: 70%; }
+
+.v2a header::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 16px;
+  pointer-events: none;
+  background-color: #2340ff;
+  /* the strip is a slice of a taller band, so the colours run sideways as they do in the product */
+  background-size: 100% 18rem;
+  background-position: 50% 100%;
+  background-image:
+    radial-gradient(at var(--mesh1x) var(--mesh1y), #7c8bff 0, transparent 55%),
+    radial-gradient(at var(--mesh2x) var(--mesh2y), #8b5cf6 0, transparent 55%),
+    radial-gradient(at var(--mesh3x) var(--mesh3y), #ec4899 0, transparent 50%),
+    radial-gradient(at var(--mesh4x) var(--mesh4y), #22d3ee 0, transparent 50%),
+    radial-gradient(at var(--mesh5x) var(--mesh5y), #fb923c 0, transparent 45%),
+    radial-gradient(at var(--mesh6x) var(--mesh6y), #2dd4bf 0, transparent 50%);
+  animation: v2a-mesh 16s ease-in-out infinite alternate;
+}
+@keyframes v2a-mesh {
+  0% { --mesh1x: 8%; --mesh1y: 12%; --mesh2x: 48%; --mesh2y: 4%; --mesh3x: 92%; --mesh3y: 10%; --mesh4x: 18%; --mesh4y: 92%; --mesh5x: 60%; --mesh5y: 96%; --mesh6x: 96%; --mesh6y: 70%; }
+  33% { --mesh1x: 30%; --mesh1y: 40%; --mesh2x: 70%; --mesh2y: 20%; --mesh3x: 80%; --mesh3y: 55%; --mesh4x: 5%; --mesh4y: 60%; --mesh5x: 40%; --mesh5y: 80%; --mesh6x: 85%; --mesh6y: 95%; }
+  66% { --mesh1x: 15%; --mesh1y: 75%; --mesh2x: 35%; --mesh2y: 15%; --mesh3x: 95%; --mesh3y: 35%; --mesh4x: 45%; --mesh4y: 95%; --mesh5x: 75%; --mesh5y: 60%; --mesh6x: 60%; --mesh6y: 10%; }
+  100% { --mesh1x: 45%; --mesh1y: 20%; --mesh2x: 90%; --mesh2y: 30%; --mesh3x: 65%; --mesh3y: 90%; --mesh4x: 10%; --mesh4y: 35%; --mesh5x: 25%; --mesh5y: 100%; --mesh6x: 100%; --mesh6y: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .v2a header::after { animation: none; }
+}
