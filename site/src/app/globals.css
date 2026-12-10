@@ -363,8 +363,10 @@
 /* Add the class next to v2: <div class="v2 v2a">.                      */
 /* ------------------------------------------------------------------ */
 .v2a {
-  /* the greys stay as v2 has them; this warm tone is the band */
+  /* warm band and secondary surface from the product palette (prototype.css) */
   --v2a-band: #f8f3f0;
+  --color-paper-2: #ebe4de;
+  --hairline-plate: #ebe4de;
 }
 /* inside a former black section, "ink" is the band and "paper" is the text */
 .v2a header,
@@ -381,6 +383,17 @@
 .v2a header {
   --color-ink: #f5f5f2;
 }
+.v2a header[data-solid="false"] {
+  --color-ink: #0a0a0a;
+  --color-paper: #ffffff;
+}
+.v2a header[data-solid="false"] .btn-blue {
+  background: #ffffff;
+  color: #0a0a0a;
+}
+.v2a #top .dim {
+  opacity: 0.75;
+}
 /* photographs keep white type and their own dark ground */
 .v2a .grain {
   --color-ink: #0a0a0a;
@@ -395,13 +408,41 @@
   background: var(--color-paper-2);
   border-color: transparent;
 }
+.v2a .langs-track {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    rgb(0 0 0 / 1) clamp(3rem, 10vw, 10rem),
+    rgb(0 0 0 / 1) calc(100% - clamp(3rem, 10vw, 10rem)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    rgb(0 0 0 / 1) clamp(3rem, 10vw, 10rem),
+    rgb(0 0 0 / 1) calc(100% - clamp(3rem, 10vw, 10rem)),
+    transparent 100%
+  );
+}
+/* v2-A Gets section: full-bleed band flush with Loop above and BigStat below */
+.v2a .v2-gets {
+  padding: 0;
+}
+.v2a .v2-gets-inner {
+  border-radius: 0;
+  padding-inline: 0;
+  padding-block: clamp(5rem, 9.5vw, 9rem);
+}
+.v2a .v2-gets-wrap {
+  width: 100%;
+  max-width: 78rem;
+  margin-inline: auto;
+  padding-inline: clamp(1.25rem, 4vw, 2.5rem);
+}
 
 /* ------------------------------------------------------------------ */
-/* v2-A: the product's mesh gradient, as a 16px strip between the nav   */
-/* and the hero. It is the same strip the product shows under its       */
-/* header when the blue band pins (design-systems/shift/app/app/        */
-/* prototype.css, .fs-band-blue): the same six colour points over the   */
-/* brand blue, drifting on the same 16s loop.                           */
+/* v2-A: the product's six-point mesh gradient over the brand blue,   */
+/* drifting on a 16s loop (used in the hero background and loop glow).*/
 /* ------------------------------------------------------------------ */
 @property --mesh1x { syntax: "<percentage>"; inherits: false; initial-value: 8%; }
 @property --mesh1y { syntax: "<percentage>"; inherits: false; initial-value: 12%; }
@@ -416,16 +457,45 @@
 @property --mesh6x { syntax: "<percentage>"; inherits: false; initial-value: 96%; }
 @property --mesh6y { syntax: "<percentage>"; inherits: false; initial-value: 70%; }
 
-.v2a header::after {
-  content: "";
+/* v2-A hero mesh background: full mesh behind headline/CTAs, fading  */
+/* out smoothly as we reach 3/4 down the hero photos' height.         */
+.v2a .v2a-hero-mesh {
+  --v2a-photo-h: clamp(17rem, 46vw, 37rem);
   position: absolute;
-  inset: 100% 0 auto;
-  height: 16px;
+  inset: 0 0 calc(0.25 * var(--v2a-photo-h)) 0;
   pointer-events: none;
+  z-index: 0;
   background-color: #2340ff;
-  /* the strip is a slice of a taller band, so the colours run sideways as they do in the product */
-  background-size: 100% 18rem;
-  background-position: 50% 100%;
+  background-image:
+    radial-gradient(at var(--mesh1x) var(--mesh1y), #7c8bff 0, transparent 55%),
+    radial-gradient(at var(--mesh2x) var(--mesh2y), #8b5cf6 0, transparent 55%),
+    radial-gradient(at var(--mesh3x) var(--mesh3y), #ec4899 0, transparent 50%),
+    radial-gradient(at var(--mesh4x) var(--mesh4y), #22d3ee 0, transparent 50%),
+    radial-gradient(at var(--mesh5x) var(--mesh5y), #fb923c 0, transparent 45%),
+    radial-gradient(at var(--mesh6x) var(--mesh6y), #2dd4bf 0, transparent 50%);
+  animation: v2a-mesh 16s ease-in-out infinite alternate;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    rgb(0 0 0 / 1) 0%,
+    rgb(0 0 0 / 1) calc(100% - 0.75 * var(--v2a-photo-h)),
+    rgb(0 0 0 / 0.55) calc(100% - 0.35 * var(--v2a-photo-h)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    rgb(0 0 0 / 1) 0%,
+    rgb(0 0 0 / 1) calc(100% - 0.75 * var(--v2a-photo-h)),
+    rgb(0 0 0 / 0.55) calc(100% - 0.35 * var(--v2a-photo-h)),
+    transparent 100%
+  );
+}
+/* v2-A #who section: full animated mesh gradient background with light text */
+.v2a main section#who.bg-ink {
+  --color-paper: #ffffff;
+  --color-mute-dark: rgb(255 255 255 / 0.82);
+  --color-line-dark: rgb(255 255 255 / 0.22);
+  --v2-accent: #ffffff;
+  background-color: #2340ff;
   background-image:
     radial-gradient(at var(--mesh1x) var(--mesh1y), #7c8bff 0, transparent 55%),
     radial-gradient(at var(--mesh2x) var(--mesh2y), #8b5cf6 0, transparent 55%),
@@ -435,12 +505,108 @@
     radial-gradient(at var(--mesh6x) var(--mesh6y), #2dd4bf 0, transparent 50%);
   animation: v2a-mesh 16s ease-in-out infinite alternate;
 }
+.v2a #who .dim {
+  opacity: 0.72;
+}
+
 @keyframes v2a-mesh {
   0% { --mesh1x: 8%; --mesh1y: 12%; --mesh2x: 48%; --mesh2y: 4%; --mesh3x: 92%; --mesh3y: 10%; --mesh4x: 18%; --mesh4y: 92%; --mesh5x: 60%; --mesh5y: 96%; --mesh6x: 96%; --mesh6y: 70%; }
   33% { --mesh1x: 30%; --mesh1y: 40%; --mesh2x: 70%; --mesh2y: 20%; --mesh3x: 80%; --mesh3y: 55%; --mesh4x: 5%; --mesh4y: 60%; --mesh5x: 40%; --mesh5y: 80%; --mesh6x: 85%; --mesh6y: 95%; }
   66% { --mesh1x: 15%; --mesh1y: 75%; --mesh2x: 35%; --mesh2y: 15%; --mesh3x: 95%; --mesh3y: 35%; --mesh4x: 45%; --mesh4y: 95%; --mesh5x: 75%; --mesh5y: 60%; --mesh6x: 60%; --mesh6y: 10%; }
   100% { --mesh1x: 45%; --mesh1y: 20%; --mesh2x: 90%; --mesh2y: 30%; --mesh3x: 65%; --mesh3y: 90%; --mesh4x: 10%; --mesh4y: 35%; --mesh5x: 25%; --mesh5y: 100%; --mesh6x: 100%; --mesh6y: 100%; }
 }
+/* ------------------------------------------------------------------ */
+/* v2-A: subtle animated bottom-edge glow on the Loop section, using  */
+/* the same six mesh gradient colours as the header strip.            */
+/* ------------------------------------------------------------------ */
+.v2a-loop-glow {
+  display: none;
+}
+.v2a .v2a-loop-glow {
+  display: block;
+  position: absolute;
+  inset: auto 0 0;
+  height: clamp(9.5rem, 22vh, 15rem);
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to top, rgb(0 0 0 / 1) 0%, rgb(0 0 0 / 0.72) 32%, transparent 100%);
+  mask-image: linear-gradient(to top, rgb(0 0 0 / 1) 0%, rgb(0 0 0 / 0.72) 32%, transparent 100%);
+}
+.v2a .v2a-loop-glow::before {
+  content: "";
+  position: absolute;
+  left: -12%;
+  right: -12%;
+  bottom: -62%;
+  height: 118%;
+  border-radius: 50% 50% 0 0;
+  background-color: #2340ff;
+  background-image:
+    radial-gradient(at var(--mesh1x) var(--mesh1y), #7c8bff 0, transparent 58%),
+    radial-gradient(at var(--mesh2x) var(--mesh2y), #8b5cf6 0, transparent 58%),
+    radial-gradient(at var(--mesh3x) var(--mesh3y), #ec4899 0, transparent 54%),
+    radial-gradient(at var(--mesh4x) var(--mesh4y), #22d3ee 0, transparent 54%),
+    radial-gradient(at var(--mesh5x) var(--mesh5y), #fb923c 0, transparent 50%),
+    radial-gradient(at var(--mesh6x) var(--mesh6y), #2dd4bf 0, transparent 54%);
+  filter: blur(46px) saturate(1.25);
+  opacity: 0.34;
+  transform-origin: 50% 100%;
+  animation:
+    v2a-mesh 14s ease-in-out infinite alternate,
+    v2a-glow-breathe 7.5s ease-in-out infinite alternate;
+}
+.v2a .v2a-loop-glow::after {
+  content: "";
+  position: absolute;
+  left: -8%;
+  right: -8%;
+  bottom: -16px;
+  height: 36px;
+  border-radius: 50%;
+  background: linear-gradient(
+    90deg,
+    #22d3ee 0%,
+    #2340ff 16%,
+    #7c8bff 32%,
+    #8b5cf6 48%,
+    #ec4899 64%,
+    #fb923c 80%,
+    #2dd4bf 92%,
+    #22d3ee 100%
+  );
+  background-size: 200% 100%;
+  filter: blur(18px) saturate(1.25);
+  opacity: 0.46;
+  animation: v2a-glow-sweep 9s linear infinite;
+}
+@keyframes v2a-glow-breathe {
+  0% {
+    transform: translate3d(-2%, 4%, 0) scaleX(0.96) scaleY(0.92);
+    opacity: 0.28;
+  }
+  50% {
+    transform: translate3d(1.5%, -2%, 0) scaleX(1.04) scaleY(1.06);
+    opacity: 0.38;
+  }
+  100% {
+    transform: translate3d(2.5%, 2%, 0) scaleX(0.99) scaleY(0.96);
+    opacity: 0.32;
+  }
+}
+@keyframes v2a-glow-sweep {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .v2a header::after { animation: none; }
+  .v2a .v2a-hero-mesh,
+  .v2a main section#who.bg-ink,
+  .v2a .v2a-loop-glow::before,
+  .v2a .v2a-loop-glow::after {
+    animation: none;
+  }
 }

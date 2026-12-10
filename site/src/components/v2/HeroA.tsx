@@ -23,23 +23,24 @@ export default function HeroA() {
   // and the picture moves the other way inside its frame
   const inner = useTransform(scrollYProgress, [0, 1], ["-7%", "7%"]);
   return (
-    <section id="top" ref={ref} className="overflow-hidden pt-[clamp(8rem,13vw,11.5rem)]">
-      <div className="wrap flex flex-col items-center text-center">
-        <TwoTone as="h1" bright={h.bright} dim={h.dim} delay={0.1} className="display max-w-[66rem] text-[clamp(2.4rem,6vw,5.4rem)]" />
-        <motion.p initial={still ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, ease, delay: 0.8 }} className="lede mt-7 max-w-[40rem] text-mute">
+    <section id="top" ref={ref} className="relative overflow-hidden pt-[clamp(8rem,13vw,11.5rem)]">
+      <div className="v2a-hero-mesh" aria-hidden />
+      <div className="wrap relative z-10 flex flex-col items-center text-center">
+        <TwoTone as="h1" bright={h.bright} dim={h.dim} delay={0.1} className="display max-w-[66rem] text-[clamp(2.4rem,6vw,5.4rem)] text-white" />
+        <motion.p initial={still ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, ease, delay: 0.8 }} className="lede mt-7 max-w-[40rem] text-white/85">
           {h.body}
         </motion.p>
         <motion.div initial={still ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, ease, delay: 0.92 }} className="mt-9 flex flex-wrap justify-center gap-3">
-          <a href={site.demoUrl} className="btn btn-blue">
+          <a href={site.demoUrl} className="btn bg-white text-ink hover:bg-white/90">
             {v2.hero.primary}
           </a>
-          <a href="#how" className="btn bg-ink/[0.07] text-ink hover:bg-ink/[0.12]">
+          <a href="#how" className="btn bg-white/15 text-white backdrop-blur-sm hover:bg-white/25">
             {v2.hero.secondary}
           </a>
         </motion.div>
       </div>
 
-      <div className="mt-[clamp(3rem,5.5vw,5rem)] grid grid-cols-3 items-end gap-2 px-3 sm:gap-3 md:px-4">
+      <div className="relative z-10 mt-[clamp(3rem,5.5vw,5rem)] grid grid-cols-3 items-end gap-2 px-3 sm:gap-3 md:px-4">
         {h.shots.map((s, i) => (
           <motion.figure
             key={s.photo}

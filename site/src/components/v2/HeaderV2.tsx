@@ -48,7 +48,7 @@ export default function HeaderV2() {
   }, []);
 
   return (
-    <header className={`fixed inset-x-0 top-0 z-50 text-paper transition-[background-color,backdrop-filter] duration-500 ${solid || open ? "bg-ink/90 backdrop-blur-xl" : "bg-transparent"}`}>
+    <header data-solid={solid || open ? "true" : "false"} className={`fixed inset-x-0 top-0 z-50 text-paper transition-[background-color,backdrop-filter,color] duration-500 ${open ? "bg-ink/90 backdrop-blur-xl" : solid ? "bg-ink/75 backdrop-blur-xl" : "bg-transparent"}`}>
       <div className="flex h-[4.5rem] items-center justify-between px-[clamp(1.25rem,2.4vw,2rem)]">
         <a href="#top" aria-label={ui.home}>
           <Logo />

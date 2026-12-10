@@ -55,8 +55,9 @@ export function Loop() {
 
   if (still)
     return (
-      <section className="on-dark bg-ink text-paper">
-        <div ref={ref} className="wrap sec">
+      <section className="relative overflow-hidden on-dark bg-ink text-paper">
+        <div className="v2a-loop-glow" aria-hidden />
+        <div ref={ref} className="wrap sec relative z-10">
           <h2 className="h2 max-w-[44rem]">{v3.loop.title}</h2>
           <div className="sec-body space-y-16">
             {L.map((s, i) => (
@@ -76,7 +77,8 @@ export function Loop() {
     <section className="on-dark bg-ink text-paper">
       <div ref={ref} style={{ height: `${L.length * 100}svh` }}>
         <div className="sticky top-0 h-[100svh] overflow-hidden">
-          <div className="wrap flex h-full flex-col gap-6 pb-10 pt-28 lg:pb-14">
+          <div className="v2a-loop-glow" aria-hidden />
+          <div className="wrap relative z-10 flex h-full flex-col gap-6 pb-10 pt-28 lg:pb-14">
             <h2 className="h2">{v3.loop.title}</h2>
 
             {/* text and drawing share one row and are centred on each other */}
@@ -122,39 +124,51 @@ export function Gets() {
   const L = v3.loop.steps;
   const [on, setOn] = useState<number | null>(0);
   return (
-    <section className="sec px-3 md:px-4">
-      <div className="rounded-lg bg-paper-2 px-[clamp(1.25rem,4vw,3.5rem)] py-[clamp(3rem,5.5vw,5rem)]">
-        <Head title={v3.gets.title} />
-        <div className="sec-body rule-b">
-          {v3.gets.items.map((g, i) => {
-            const open = on === i;
-            return (
-              <div key={g.title} className="rule-t">
-                <h3>
-                  <button type="button" aria-expanded={open} onClick={() => setOn(open ? null : i)} className="flex w-full items-center justify-between gap-6 py-5 text-left text-[clamp(1.3rem,2.2vw,1.8rem)] tracking-[-0.03em]">
-                    {g.title}
-                    <Plus size={22} strokeWidth={1.4} className={`shrink-0 transition-transform duration-500 ${open ? "rotate-45 text-blue" : ""}`} />
+    <section className="v2-gets sec px-3 md:px-4">
+      <div className="v2-gets-inner rounded-lg bg-paper-2 px-[clamp(1.25rem,4vw,3.5rem)] py-[clamp(3rem,5.5vw,5rem)]">
+        <div className="v2-gets-wrap">
+          <Head title={v3.gets.title} />
+          <div className="sec-body rule-b">
+            {v3.gets.items.map((g, i) => {
+              const open = on === i;
+              return (
+                <div key={g.title} className="rule-t grid grid-cols-[1fr_auto] items-start gap-x-6 py-5 lg:grid-cols-12">
+                  <h3 className="lg:col-span-5">
+                    <button type="button" aria-expanded={open} onClick={() => setOn(open ? null : i)} className="w-full text-left text-[clamp(1.3rem,2.2vw,1.8rem)] leading-[1.2] tracking-[-0.03em]">
+                      {g.title}
+                    </button>
+                  </h3>
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    aria-label={g.title}
+                    onClick={() => setOn(open ? null : i)}
+                    className="flex h-[clamp(1.56rem,2.64vw,2.16rem)] items-center justify-end lg:col-span-1 lg:col-start-12 lg:row-start-1"
+                  >
+                    <Plus size={22} strokeWidth={1.4} className={`shrink-0 transition-transform duration-500 ${open ? "rotate-45" : ""}`} />
                   </button>
-                </h3>
-                <AnimatePresence initial={false}>
-                  {open && (
-                    <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.5, ease }} className="overflow-hidden">
-                      <dl className="grid gap-y-3 pb-7 lg:ml-auto lg:w-1/2">
-                        {g.rows.map(([k, val]) => (
-                          <div key={k} className="grid grid-cols-[9.5rem_1fr] items-baseline gap-4">
-                            <dt>
-                              <span className="inline-block rounded bg-ink px-2 py-1 text-[0.78rem] font-medium text-paper">{k}</span>
-                            </dt>
-                            <dd className="text-[1rem] leading-snug text-mute">{val}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-            );
-          })}
+                  <div className="col-span-2 lg:col-span-6 lg:col-start-6 lg:row-start-1">
+                    <AnimatePresence initial={false}>
+                      {open && (
+                        <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.5, ease }} className="overflow-hidden">
+                          <dl className="grid gap-y-3 pt-4 pb-2 lg:pt-0.5 lg:pb-1">
+                            {g.rows.map(([k, val]) => (
+                              <div key={k} className="grid grid-cols-[9.5rem_1fr] items-baseline gap-4">
+                                <dt>
+                                  <span className="inline-block rounded bg-ink px-2 py-1 text-[0.78rem] font-medium text-paper">{k}</span>
+                                </dt>
+                                <dd className="text-[1rem] leading-snug text-mute">{val}</dd>
+                              </div>
+                            ))}
+                          </dl>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
     </section>
@@ -169,13 +183,13 @@ export function BigStat() {
   const L = v3.loop.steps;
   return (
     <section className="wrap sec">
-      <TwoTone bright={v3.stat.bright} dim={v3.stat.dim} className="display mx-auto max-w-[70rem] text-center text-[clamp(2.3rem,6.4vw,6rem)]" />
+      <TwoTone bright={v3.stat.bright} dim={v3.stat.dim} className="display max-w-[70rem] text-[clamp(2.3rem,6.4vw,6rem)]" />
       <div className="sec-body grid gap-x-6 md:grid-cols-2">
         {v3.stat.rest.map((k, i) => {
           const s = stats.items[k];
           return (
             <Up key={s.label} delay={i * 0.08} className="rule-t grid grid-cols-[auto_1fr] items-center gap-x-6 py-7">
-              <CountUp to={s.value} prefix={s.prefix} suffix={s.suffix} className="display text-[clamp(2.6rem,5vw,4.4rem)] !leading-none" />
+              <CountUp to={s.value} prefix={s.prefix} suffix={s.suffix} className="display text-[clamp(2.6rem,5vw,4.4rem)] text-blue !leading-none" />
               <div>
                 <p className="text-[1.05rem] leading-snug">{s.label}</p>
                 <p className="mt-2 text-[0.82rem] text-mute">{ui.source}: {s.source}</p>
@@ -200,13 +214,15 @@ export function Languages() {
   const g = [...features.greetings, ...features.greetings];
   return (
     <section aria-label={ui.languages} className="langs rule-t rule-b overflow-hidden py-[clamp(2rem,3.5vw,3rem)]">
-      <div className="flex w-max animate-marquee items-baseline gap-14 hover:[animation-play-state:paused]" style={{ animationDuration: "70s" }}>
-        {g.map((x, i) => (
-          <p key={i} lang={["en", "es", "zh", "tl", "vi", "ko"][i % 6]} aria-hidden={i >= 6} className="display flex items-baseline gap-4 whitespace-nowrap text-[clamp(1.7rem,3.6vw,3.2rem)]">
-            {x.text}
-            <span className="text-[0.9rem] tracking-normal text-mute">{x.lang}</span>
-          </p>
-        ))}
+      <div className="langs-track overflow-hidden">
+        <div className="flex w-max animate-marquee items-baseline gap-14 hover:[animation-play-state:paused]" style={{ animationDuration: "70s" }}>
+          {g.map((x, i) => (
+            <p key={i} lang={["en", "es", "zh", "tl", "vi", "ko"][i % 6]} aria-hidden={i >= 6} className="display flex items-baseline gap-4 whitespace-nowrap text-[clamp(1.7rem,3.6vw,3.2rem)]">
+              {x.text}
+              <span className="text-[0.9rem] tracking-normal text-mute">{x.lang}</span>
+            </p>
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -356,7 +372,7 @@ export function GovA() {
           <TwoTone bright={gov.bright} dim={gov.dim} className="h2" />
           <Up delay={0.15}>
             <p className="lede mt-6 max-w-[30rem] text-mute">{gov.body}</p>
-            <a href={`mailto:${site.contactEmail}`} className="btn btn-ink mt-8">
+            <a href={`mailto:${site.contactEmail}`} className="btn btn-blue mt-8">
               {gov.cta}
             </a>
           </Up>
@@ -416,7 +432,7 @@ export function Limits() {
           {promises.items.map((p, i) => (
             <Up key={p.title} delay={(i % 4) * 0.06} className="rule-t py-6">
               <li className="list-none">
-                <p className="text-[0.85rem] text-blue">{ui.never}</p>
+                <p className="text-[0.85rem] font-bold text-blue">{ui.never}</p>
                 <h3 className="mt-2 text-[1.3rem] leading-[1.15] tracking-[-0.03em]">{p.title}</h3>
                 <p className="mt-3 text-[0.95rem] leading-relaxed text-mute">{p.body}</p>
               </li>
@@ -481,7 +497,7 @@ export function FaqV2() {
             <TwoTone bright={heads.faq.bright} dim={heads.faq.dim} className="h2" />
             <Up delay={0.15}>
               <p className="lede mt-5 text-mute">{faq.body}</p>
-              <a href={`mailto:${site.contactEmail}`} className="btn btn-ink mt-7">
+              <a href={`mailto:${site.contactEmail}`} className="btn btn-blue mt-7">
                 {faq.cta}
               </a>
             </Up>
@@ -495,7 +511,7 @@ export function FaqV2() {
                 <h3>
                   <button type="button" aria-expanded={on} aria-controls={`q-${i}`} onClick={() => setOpen(on ? null : i)} className="flex w-full items-center justify-between gap-6 py-6 text-left text-[1.2rem] tracking-[-0.02em]">
                     {f.q}
-                    <Plus size={20} strokeWidth={1.4} className={`shrink-0 transition-transform duration-500 ${on ? "rotate-45 text-blue" : ""}`} />
+                    <Plus size={20} strokeWidth={1.4} className={`shrink-0 transition-transform duration-500 ${on ? "rotate-45" : ""}`} />
                   </button>
                 </h3>
                 <AnimatePresence initial={false}>
@@ -552,8 +568,9 @@ export function FooterV2() {
   const L = v3.loop.steps;
   const still = useStill();
   return (
-    <footer className="on-dark overflow-hidden bg-ink text-paper">
-      <div className="wrap pb-10 pt-[clamp(3rem,5.5vw,5rem)]">
+    <footer className="relative on-dark overflow-hidden bg-ink text-paper">
+      <div className="v2a-loop-glow" aria-hidden />
+      <div className="wrap relative z-10 pb-10 pt-[clamp(3rem,5.5vw,5rem)]">
         <div className="rule-t grid gap-6 pt-10 lg:grid-cols-12">
           <p className="max-w-[20rem] text-[1.02rem] leading-relaxed text-mute-dark lg:col-span-5">{footer.blurb}</p>
           <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:col-span-6 lg:col-start-7">
