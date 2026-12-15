@@ -5,6 +5,7 @@ import { setLang, useLang, type Lang } from "@/lib/lang";
 import { AnimatePresence, motion } from "framer-motion";
 import { Menu, X } from "lucide-react";
 import { useCopy } from "@/components/v2/variant";
+import { useContactModal } from "@/components/v2/ContactModal";
 import { Logo } from "@/components/bits";
 
 const LANGS = [
@@ -36,7 +37,8 @@ export function LanguageToggle({ className = "", round = false }: { className?: 
 
 // Wordmark on the left, everything else gathered on the right.
 export default function HeaderV2() {
-  const { nav, site, ui } = useCopy();
+  const { nav, ui } = useCopy();
+  const { openContact } = useContactModal();
   const [solid, setSolid] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -63,9 +65,9 @@ export default function HeaderV2() {
             ))}
           </nav>
           <LanguageToggle className="mr-2 hidden lg:flex" />
-          <a href={site.demoUrl} className="btn btn-blue !min-h-11 !px-5 !text-[0.94rem]">
+          <button type="button" onClick={() => openContact("demo")} className="btn btn-blue !min-h-11 !px-5 !text-[0.94rem]">
             {ui.demo}
-          </a>
+          </button>
           <button type="button" aria-label={open ? ui.closeMenu : ui.openMenu} aria-expanded={open} onClick={() => setOpen((o) => !o)} className="grid h-11 w-11 place-items-center lg:hidden">
             {open ? <X size={20} /> : <Menu size={20} />}
           </button>

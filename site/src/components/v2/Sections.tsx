@@ -10,6 +10,7 @@ import Photo from "@/components/v2/Photo";
 import { Box } from "@/components/v2/Iso";
 import { TwoTone, Up } from "@/components/v2/Type";
 import { useCopy, useVariant } from "@/components/v2/variant";
+import { useContactModal } from "@/components/v2/ContactModal";
 
 /** The block every section opens with: a title on the left, a short paragraph on the right. */
 function Head({ title, dim, body, dark = false }: { title: string; dim?: string; body?: string; dark?: boolean }) {
@@ -364,7 +365,8 @@ export function WhoV2() {
 /* Government agencies: their own section (version 2-A)                */
 /* ------------------------------------------------------------------ */
 export function GovA() {
-  const { site, gov } = useCopy();
+  const { gov } = useCopy();
+  const { openContact } = useContactModal();
   return (
     <section id="agencies" className="wrap sec scroll-mt-10">
       <div className="grid gap-x-6 gap-y-12 lg:grid-cols-12">
@@ -372,9 +374,9 @@ export function GovA() {
           <TwoTone bright={gov.bright} dim={gov.dim} className="h2" />
           <Up delay={0.15}>
             <p className="lede mt-6 max-w-[30rem] text-mute">{gov.body}</p>
-            <a href={`mailto:${site.contactEmail}`} className="btn btn-blue mt-8">
+            <button type="button" onClick={() => openContact("contact")} className="btn btn-blue mt-8">
               {gov.cta}
-            </a>
+            </button>
           </Up>
         </div>
         <ul className="rule-b lg:col-span-6 lg:col-start-7">
@@ -486,8 +488,8 @@ export function PricingV2() {
 /* Questions: a plain ruled list beside a heading that stays put       */
 /* ------------------------------------------------------------------ */
 export function FaqV2() {
-  const { faq, features, footer, math, pricing, promises, site, stats, v2, v3, who, heads, ui, gov } = useCopy();
-  const L = v3.loop.steps;
+  const { faq, heads } = useCopy();
+  const { openContact } = useContactModal();
   const [open, setOpen] = useState<number | null>(0);
   return (
     <section id="faq" className="wrap sec scroll-mt-10">
@@ -497,9 +499,9 @@ export function FaqV2() {
             <TwoTone bright={heads.faq.bright} dim={heads.faq.dim} className="h2" />
             <Up delay={0.15}>
               <p className="lede mt-5 text-mute">{faq.body}</p>
-              <a href={`mailto:${site.contactEmail}`} className="btn btn-blue mt-7">
+              <button type="button" onClick={() => openContact("contact")} className="btn btn-blue mt-7">
                 {faq.cta}
-              </a>
+              </button>
             </Up>
           </div>
         </div>
@@ -534,8 +536,8 @@ export function FaqV2() {
 /* The last shot, then the name set as large as it goes                */
 /* ------------------------------------------------------------------ */
 export function ClosingV2() {
-  const { faq, features, footer, math, pricing, promises, site, stats, v2, v3, who, heads, ui, gov } = useCopy();
-  const L = v3.loop.steps;
+  const { v2, v3 } = useCopy();
+  const { openContact } = useContactModal();
   const c = v2.closing;
   const shot = useVariant().closing;
   return (
@@ -550,12 +552,12 @@ export function ClosingV2() {
         <Up delay={0.2}>
           <p className="lede mx-auto mt-7 max-w-[34rem] text-paper/75">{c.body}</p>
           <div className="mt-9 flex flex-wrap justify-center gap-3">
-            <a href={`mailto:${site.contactEmail}?subject=FairShift%20demo`} className="btn btn-blue">
+            <button type="button" onClick={() => openContact("demo")} className="btn btn-blue">
               {c.primary}
-            </a>
-            <a href={`mailto:${site.contactEmail}`} className="btn bg-paper/12 text-paper backdrop-blur-md hover:bg-paper/20">
+            </button>
+            <button type="button" onClick={() => openContact("contact")} className="btn bg-paper/12 text-paper backdrop-blur-md hover:bg-paper/20">
               {c.secondary}
-            </a>
+            </button>
           </div>
         </Up>
       </div>
@@ -564,8 +566,8 @@ export function ClosingV2() {
 }
 
 export function FooterV2() {
-  const { faq, features, footer, math, pricing, promises, site, stats, v2, v3, who, heads, ui, gov } = useCopy();
-  const L = v3.loop.steps;
+  const { footer, site } = useCopy();
+  const { openContact } = useContactModal();
   const still = useStill();
   return (
     <footer className="relative on-dark overflow-hidden bg-ink text-paper">
@@ -580,9 +582,15 @@ export function FooterV2() {
                 <ul className="mt-3 space-y-2">
                   {c.links.map((l) => (
                     <li key={l.label}>
-                      <a href={l.href} className="text-[1rem] transition-colors hover:text-[#6f86ff]">
-                        {l.label}
-                      </a>
+                      {l.href === "#demo" ? (
+                        <button type="button" onClick={() => openContact("demo")} className="text-[1rem] transition-colors hover:text-[#6f86ff]">
+                          {l.label}
+                        </button>
+                      ) : (
+                        <a href={l.href} className="text-[1rem] transition-colors hover:text-[#6f86ff]">
+                          {l.label}
+                        </a>
+                      )}
                     </li>
                   ))}
                 </ul>

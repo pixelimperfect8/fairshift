@@ -4,6 +4,7 @@ import { useRef } from "react";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { v2a } from "@/lib/content";
 import { useCopy } from "@/components/v2/variant";
+import { useContactModal } from "@/components/v2/ContactModal";
 import { ease, useStill } from "@/lib/motion";
 import Photo from "@/components/v2/Photo";
 import { TwoTone } from "@/components/v2/Type";
@@ -13,7 +14,8 @@ import { TwoTone } from "@/components/v2/Type";
 // frames rise at different speeds and each picture slides inside its frame.
 export default function HeroA() {
   const still = useStill();
-  const { site, v2, v3, ui } = useCopy();
+  const { v2, v3, ui } = useCopy();
+  const { openContact } = useContactModal();
   const h = { ...v3.hero, shots: v2a.hero.shots };
   const ref = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
@@ -31,9 +33,9 @@ export default function HeroA() {
           {h.body}
         </motion.p>
         <motion.div initial={still ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, ease, delay: 0.92 }} className="mt-9 flex flex-wrap justify-center gap-3">
-          <a href={site.demoUrl} className="btn bg-white text-ink hover:bg-white/90">
+          <button type="button" onClick={() => openContact("demo")} className="btn bg-white text-ink hover:bg-white/90">
             {v2.hero.primary}
-          </a>
+          </button>
           <a href="#how" className="btn bg-white/15 text-white backdrop-blur-sm hover:bg-white/25">
             {v2.hero.secondary}
           </a>

@@ -6,9 +6,8 @@ export const site = {
   tagline: "The payday check-in for hourly teams",
   description:
     "FairShift texts every hourly employee three questions on payday, tells the owner what to fix, and keeps a dated record that the business asked, listened and fixed it. Built for California employers.",
-  // TODO(client): replace with the real booking link or address
   demoUrl: "#demo",
-  contactEmail: "hello@fairshift.example",
+  contactEmail: "hello@fairshift.io",
 };
 
 export const nav = [
