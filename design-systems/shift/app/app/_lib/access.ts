@@ -27,6 +27,7 @@ export type Access = {
   canAddress: boolean
   canExport: boolean
   canAddBusiness: boolean
+  canManageBilling: boolean
   /** location names they cover; null for every location */
   locations: string[] | null
   /** the viewer's own row on the worker roster, if they are on it */
@@ -70,6 +71,7 @@ export function accessFor(state: State, member?: Member): Access {
     canAddress: can(role, "address") !== false,
     canExport: can(role, "export") === true,
     canAddBusiness: role === "owner",
+    canManageBilling: role === "owner" || role === "admin",
     locations,
     self,
     seesLocation,

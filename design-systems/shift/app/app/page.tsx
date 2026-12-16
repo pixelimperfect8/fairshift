@@ -16,9 +16,11 @@ import { cn } from "cn"
 import { Button } from "@/components/ui/button"
 
 import { AdminConsole } from "./_components/admin-console"
+import { BillingPage } from "./_components/billing-page"
 import { CheckinPage } from "./_components/checkin-page"
 import { ConsentPage } from "./_components/consent-page"
 import { DashboardB } from "./_components/dashboard-b"
+import { PaymentPage } from "./_components/payment-page"
 import { PrivacyPage } from "./_components/privacy-page"
 import { loadSampleDashboard } from "./_components/dashboard-shared"
 import { nextStep, rosterReady, stepHref } from "./_components/shell"
@@ -46,6 +48,8 @@ export default function DashboardPage() {
   if (SINGLE && screen === "workers") return <WorkersPage />
   if (SINGLE && screen === "review") return <ReviewPage />
   if (SINGLE && screen === "team") return <TeamPage />
+  if (SINGLE && screen === "billing") return <BillingPage />
+  if (SINGLE && screen === "pay") return <PaymentPage />
   if (SINGLE && screen === "join") return <JoinPage />
   if (SINGLE && screen === "optin") return <ConsentPage />
   if (SINGLE && screen === "checkin") return <CheckinPage />

@@ -16,6 +16,9 @@ const screens = {
   "/app/setup/workers": "workers",
   "/app/setup/review": "review",
   "/app/team": "team",
+  // organization membership, Stripe billing and checkout (billing.ts)
+  "/app/billing": "billing",
+  "/app/billing/pay": "pay",
   // accepting a team invitation (team.ts)
   "/app/join": "join",
   // what a worker sees: opting in to texts, the check-in page, the privacy notice

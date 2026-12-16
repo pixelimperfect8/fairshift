@@ -5,6 +5,7 @@
 import { useSyncExternalStore } from "react"
 import type { ConsentEvent, RemovedWorker } from "./consent"
 
+import type { BillingState } from "./billing"
 import type { PayrollConnection, PayrollEvent } from "./payroll"
 import type { Team } from "./team"
 
@@ -63,6 +64,8 @@ export type State = {
   payroll?: PayrollConnection
   /** connects, syncs with changes and disconnects, append only */
   payrollLog?: PayrollEvent[]
+  /** organization subscription, Stripe payment methods and invoice history (_lib/billing.ts) */
+  billing?: BillingState
 }
 
 /** `by` is the team member who wrote it; older notes have none (the main owner). */

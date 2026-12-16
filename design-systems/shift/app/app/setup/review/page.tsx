@@ -29,6 +29,7 @@ import {
   upcomingCustomDates,
 } from "../../_lib/data"
 import { useT } from "../../_lib/i18n"
+import { billingOf, estimateCents, formatMoney, methodLabel, planById } from "../../_lib/billing"
 import { ASK, ROTATION, topicName, type Topic } from "../../_lib/questions"
 import { setState, useHydrated, usePrototype } from "../../_lib/store"
 
@@ -67,6 +68,10 @@ export default function ReviewPage() {
   const SHOWN = 4
   const byLocation = countBy(workers.map((w) => w.location))
   const byLanguage = countBy(workers.map((w) => w.language))
+  const billing = billingOf(state)
+  const plan = planById(billing.planId)
+  const estCents = estimateCents(billing.planId, billing.cycle, workers.length, profile.schedule, billing.discountPct)
+  const defaultMethod = billing.methods.find((m) => m.isDefault)
   const nameFor = (language: string, fallback: string) =>
     firstName(workers.find((w) => w.language === language)?.name ?? "") || fallback
 
@@ -177,6 +182,39 @@ export default function ReviewPage() {
             <Row
               label={t("By language", "Por idioma")}
               value={byLanguage.map(([name, n]) => `${languageLabel(name)}: ${n}`).join(", ")}
+            />
+          </Summary>
+
+          <Summary
+            title={t("Membership & billing", "Membresía y facturación")}
+            editLabel={
+              defaultMethod
+                ? t("Manage billing", "Administrar facturación")
+                : t("Add payment method", "Agregar método de pago")
+            }
+            editHref={defaultMethod ? "/app/billing" : `/app/billing/pay?plan=${billing.planId}&cycle=${billing.cycle}`}
+          >
+            <Row
+              label={t("Plan", "Plan")}
+              value={
+                <>
+                  {t(plan.name[0], plan.name[1])}{" "}
+                  <span className="text-muted-foreground">
+                    · {billing.planId === "enterprise" ? t("Custom volume", "Volumen a medida") : `${formatMoney(estCents)} / ${billing.cycle === "annual" ? t("yr", "año") : t("mo", "mes")}`}
+                  </span>
+                </>
+              }
+            />
+            <Row
+              label={t("Payment", "Pago")}
+              value={
+                defaultMethod
+                  ? `${methodLabel(defaultMethod)} · ${t("via Stripe", "vía Stripe")}`
+                  : t(
+                      "14-day free trial — add a card or US bank (ACH) now or later via Stripe",
+                      "Prueba gratis de 14 días — agrega tarjeta o cuenta ACH ahora o después vía Stripe"
+                    )
+              }
             />
           </Summary>
         </div>

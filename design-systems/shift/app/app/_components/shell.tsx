@@ -17,6 +17,7 @@ import { PrototypeMark, PrototypeTip } from "./prototype-hint"
 import { HugeiconsIcon } from "@hugeicons/react"
 import {
   ArrowDown01Icon,
+  CreditCardIcon,
   Location01Icon,
   MoreHorizontalIcon,
   PlusSignIcon,
@@ -673,6 +674,10 @@ function BusinessMenu({
           {access.canManageTeam
             ? t("Team and access", "Equipo y acceso")
             : t("Your access and alerts", "Tu acceso y avisos")}
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => router.push("/app/billing")}>
+          <HugeiconsIcon icon={CreditCardIcon} strokeWidth={1.75} aria-hidden />
+          {t("Billing and plan", "Facturación y plan")}
         </DropdownMenuItem>
         {access.canAddBusiness && (
           <DropdownMenuItem onClick={onAdd}>
